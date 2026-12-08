@@ -1,0 +1,7 @@
+# DPR-Setu runtime dependencies — pinned to the versions the prototype was
+# developed and regression-tested against (Python 3.12).
+PyMuPDF==2.2
+openpyxl==3.1.5
+
+# Test-only dependency (the tests/ suite); not needed to run DPR-Setu.
+pytest==9.2.0
