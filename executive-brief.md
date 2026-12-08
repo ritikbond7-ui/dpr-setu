@@ -1,0 +1,30 @@
+# DPR-Setu — Executive Brief (v6)
+
+**AI-enabled automated checking for DPR appraisal · NHAI Innovation Hackathon 8.0**
+**Team DHT — Ritik Raj, GL Bajaj Institute of Technology and Management, Greater Noida**
+
+## The problem
+
+A Detailed Project Report runs to thousands of pages, and its appraisal — the line-by-line check on which hundreds of crores are sanctioned — is still manual. A first pass takes weeks, quality varies by reviewer, and manual checking is weakest exactly where DPRs fail most often: in the agreement *between* documents. The CAG's Report No. 19 of 2023 (Bharatmala Pariyojana Phase-I) found that **35 of 50 sampled projects were tendered without the PATSC appraisal the CCEA had required**, with tenders floated on inaccurate DPRs and sanctioned cost of Rs. 32.17 crore/km against the CCEA-approved Rs. 15.37 crore/km. Errors missed at the appraisal desk surface later as revised estimates, scope disputes and cost overruns.
+
+## What DPR-Setu does
+
+DPR-Setu performs an automated, evidence-linked first-pass check of a complete DPR: it ingests the submission as filed, builds a structured model in which every value carries its source location, and runs a deterministic rules engine plus document AI across the check suite — completeness, estimate arithmetic, RECAP↔abstract reconciliation, BOQ↔drawing quantities, structure inventory, headline sweeps and, in Round 4, six deep checks (drawings coverage, workbook forensics, structures, traffic & pavement and alignment recomputation, financial recomputation). The officer reviews only flagged findings, each with its conflicting values and exact document/page/sheet reference. **AI assists; the officer decides — the system has no approve function**, and it deploys inside NHAI's own infrastructure.
+
+## What it found on the sample DPR (NH-753B)
+
+On NHAI's official sample package — NH-753B, 2→4-laning (GJ/MH Border–Netrang, HAM), design Ch. 116+670–172+900 (56.230 km) — the deep round examined **all 650 PDF pages, 154,858 estimate-workbook cells (84,287 formulas recalculated, zero stale values), 343 alignment elements, 130 vertical curves and both RECAP summaries line by line**, and produced **99 findings: 0 Critical, 15 Major, 50 Minor, 34 Advisory** — **99 recorded instances that reduce to 68 distinct root causes** (the 15 Majors alone reduce to 12: three are one sub-estimate numbering collision seen from three angles, and two share the financing/IDC root cause). It also verified agreements — TCS type lengths 20/20, pavement thicknesses 4/4, HIP radii 98/98, Table 14-1 costs 3/3. The three strongest findings:
+
+1. **Utility Shifting booked on a hard-coded Rs. 50 crore (Major, F-062).** The RECAP formula embeds Rs. 50 crore, while the workbook's own UTILITY sheet totals Rs. 10.00 crore — a **Rs. 32.37 crore** gap on the cost base. A hidden duplicate sheet, 'Grade Seperator', separately carries Rs. 415.70 crore against the live feeder's Rs. 66.77 crore (F-063).
+2. **The headline cost is understated by a wrong formula base (Major, F-036).** Financing Cost and IDC are computed on Total Civil Cost, not on the labelled Debt = 70% of (A). Corrected, the **Total Project Cost (HAM) is Rs. 1,256.67 crore — not the printed Rs. 1,252.58 crore**.
+3. **The adopted design traffic cannot be reproduced (Major, F-075).** The adopted 75 MSA recomputes to **67.30 MSA** (20-year life) from the project's own inputs; the Main Report's own Table 4-6 states 72.72 MSA. The pavement design rests on a number its own documents do not support.
+
+An independent red team re-verified 25 findings: **20 PASS, 5 PARTIAL (evidence labelling only, since fixed), 0 FAIL** — and the two robustness defects it found in the tool were fixed and re-verified. Round 5 then worked through a 42-point external review of the package itself: two open verifications were settled against the source workbook, three IRC:37 clause numbers were corrected against the code text, and the checker was itself tested — 39 known defects were seeded into copies of the package and the pipeline's measured recall was 25.6% overall (40.9% in the defect classes it is designed to catch), with 2 false positives, both traced to recalculation variance; the limits this exposed are stated openly in the findings report. Round 6 then completed the work Round 5 had left open: the money-comparison tolerance was redesigned (tiered bands plus digit-relation detection) and the seeded test re-run — recall rose to **13/39 (33.3%)**, **12/22 (54.5%)** in the designed-to-catch class and **3/10** in the money digit-swap class that Round 5 scored 0/10, with the same 2 recalculation-variance false positives and none from check logic; a real-data regression run came out finding-for-finding identical to Round 5's, so the tightening invented nothing. The drawing-side structure inventory — a stated Round 5 limitation — was completed by raster/OCR reading of the Plan & Profile tables: **249 structures inventoried, 180 of 181 Schedule B entries located in the drawings, 149/149 headline classes**. The quantity recompute was finished too, adding four findings, two of them Major: rigid-section GSB billed twice in the main-carriageway abstract (**Rs. 60,78,408**, F-096) and service-road U-Turn quantities measured but never abstracted because three SUM ranges end one row early (**Rs. 1,51,10,565**, F-097). All **174 code tests pass**.
+
+## Why it matters
+
+These are not matters of engineering judgement; they are systematic, verifiable inconsistencies that exhaustive software checking catches every time, identically, with proof. Officer time moves from mechanical cross-referencing to judgement, with a complete audit trail of every check, finding and disposition.
+
+## What we ask
+
+An opportunity to demonstrate the working prototype and discuss a **controlled pilot on already-appraised DPRs**, so DPR-Setu's targets — first-pass report in hours, 100% coverage of the mechanical check suite — can be validated against NHAI's own record. The same platform extends to railways, irrigation and other infrastructure DPRs by changing only checklists and the standards corpus.
