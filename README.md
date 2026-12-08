@@ -13,6 +13,10 @@ document, chapter, page / sheet / cell it came from, with the conflicting
 values side by side and a suggested compliance action. DPR-Setu assists the
 reviewing officer; **the officer decides**.
 
+**Live demo:** the findings dashboard for the sample-DPR run is hosted at
+**https://dpr-setu.vercel.app** — open it in any browser (no sign-in needed)
+to filter, search and review all 99 findings with their evidence.
+
 ## Headline result — NH-753B sample DPR (as provided by NHAI)
 
 **99 findings / 68 distinct root causes — Critical 0 · Major 15 · Minor 50 ·
