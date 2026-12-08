@@ -35,12 +35,16 @@ scanned and 84,287 formulas recalculated. Among them:
 | `proposal.md` | The concept proposal for Hackathon 8.0 |
 | `technical-documentation.md` | Architecture, validation logic, performance/accuracy assessment, limitations |
 | `executive-brief.md` | One-brief summary of the findings and the ask |
-| `findings-report.md` / `findings-report.pdf` | The full findings report (99 evidence-linked findings) |
+| `findings-report.md` | The full findings report (99 evidence-linked findings) |
 | `findings.json` | The frozen, curated findings set (machine-readable) |
 | `dashboard.html` | The officer dashboard — open it in any browser; filter, search, record a decision per finding, export CSV / Observation Sheet. Works fully offline |
 | `dpr-setu/` | The complete source code + test suite (174 tests) — see `dpr-setu/README.md` |
-| `.github/workflows/docker-build.yml` | CI: builds the Docker image, runs the tests inside it, and smoke-runs the pipeline on a fixture DPR |
-| `docker/Dockerfile` | The Dockerfile the CI workflow builds |
+| `docker/Dockerfile` | Dockerfile for the checker (proposal; CI workflow under `.github/workflows/` builds it, runs the tests inside the image, and smoke-runs the pipeline on a fixture DPR) |
+
+> **PDF editions:** the findings report and executive brief also exist as
+> PDFs (`findings-report.pdf`, `executive-brief.pdf`); they are filed with
+> the official submission package on the NHAI portal. Their full text is the
+> `.md` files in this repository.
 
 > **Note:** raw pipeline output is *not* the submission findings set — the
 > curated, frozen `findings.json` in this repo is. See the warning in
