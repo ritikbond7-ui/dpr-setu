@@ -1,4 +1,4 @@
-"""Unit tests for the extended-pass text-consistency check (Agent 2 candidates).
+"""Unit tests for the extended-pass text-consistency check (Cross-check candidates).
 
 Sub-checks that need real PDF table extraction (A2-02's survey tables,
 A2-07's lane table) are covered by the full-sample v3 run; the tests here

@@ -1,4 +1,4 @@
-"""Unit tests for the extended-pass deep-sweep check (Agent 1 candidates C1–C13).
+"""Unit tests for the extended-pass deep-sweep check (Deep-sweep candidates C1–C13).
 
 Each test builds the smallest synthetic input that exercises one
 sub-check; PDF-table sub-checks that need real table extraction (C5–C7,

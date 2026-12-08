@@ -234,7 +234,7 @@ derivation are different things, and the suite reports them separately.
 - **Rules register:** 68 rules — 34 generic (portable to any DPR in the same MoRTH/IRC formats), 34 package-specific. No second real DPR was available; portability claims are limited accordingly.
 - **Clause audit:** 10 distinct cited clause entries — 7 verified against primary text, 2 verified after correction (IRC:37 design period Cl. 4.3, VDF Cl. 4.4, reliability §3.7), 1 secondary-only (MoRTH Cl. 305.8, flagged wherever cited).
 - **Reproducibility:** full pipeline runtime 175.7 s on the original package (v5 code) and 180.6 s with the v6 code, whose output on the real package is finding-for-finding identical to the review-pass pipeline run (zero deltas from the tolerance tightening); SHA-256 manifest of all 15 inputs recorded in the findings report (Appendix C); report and dashboard are both generated from the single frozen `findings.json`, and the report builder refuses to run if any finding has an empty action or rule field.
-- **Methodology, stated plainly:** in the deep-check passes, LLM agents propose candidate findings; deterministic code verifies each candidate against the source documents before admission; the officer decides. No finding rests on a language model's say-so.
+- **Methodology, stated plainly:** in the deep-check passes, an AI model proposes candidate findings; deterministic code verifies each candidate against the source documents before admission; the officer decides. No finding rests on a language model's say-so.
 
 ### Final verification & completion (measured, 8 Dec 2026)
 

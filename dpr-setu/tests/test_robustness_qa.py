@@ -1,4 +1,4 @@
-"""Regression tests for the QA (Agent 5) robustness defects R1–R3.
+"""Regression tests for the QA (final-pass) robustness defects R1–R3.
 
 R1: a document whose extraction failed must not make any check crash
     (the estimate-arithmetic check previously leaked ``StopIteration``

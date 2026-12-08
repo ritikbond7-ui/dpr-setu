@@ -1,4 +1,4 @@
-"""Check: extended-pass deep sweep (Agent 1 candidates C1–C13).
+"""Check: extended-pass deep sweep (Deep-sweep candidates C1–C13).
 
 A second, deeper pass over everything the v2 suite did not recompute:
 the Main Report's own cost table (Ch. 10) against the RECAP build-up, the
@@ -29,7 +29,7 @@ if TYPE_CHECKING:  # annotation only; avoids a runtime import cycle
     from ..ingest import Corpus
 
 CHECK = "deep-sweep"
-RULE = "extended-pass deep sweep (Agent 1 candidate {})"
+RULE = "extended-pass deep sweep (Deep-sweep candidate {})"
 
 
 def _indian(text: str) -> float:

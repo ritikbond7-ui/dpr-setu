@@ -110,7 +110,7 @@ The corrected-TPC headline reflects **only F-036**. Every other Major's rupee ef
 
 ### 3.1 Pipeline
 
-The package is ingested exactly as submitted. PDFs are text-extracted page by page (PyMuPDF); workbooks are loaded sheet by sheet in both cached-value and formula views (openpyxl); the alignment KMZ is parsed as coordinate geometry. Every extracted value carries its provenance — document, page, sheet, row — and no value enters a check without a return address. Checks are deterministic rules over that structured corpus: arithmetic and reconciliation are computed by code, never by a language model's opinion. Where the deep-check passes used LLM agents, their role was strictly to *propose* candidate findings from the extracted corpus; every candidate was then verified by deterministic re-extraction and computation against the source documents before admission, and several candidates were rejected or withdrawn at that step (§3.4). The workflow is therefore stated plainly: **agents propose → code verifies → the officer decides.** No finding in this report rests on a language model's say-so.
+The package is ingested exactly as submitted. PDFs are text-extracted page by page (PyMuPDF); workbooks are loaded sheet by sheet in both cached-value and formula views (openpyxl); the alignment KMZ is parsed as coordinate geometry. Every extracted value carries its provenance — document, page, sheet, row — and no value enters a check without a return address. Checks are deterministic rules over that structured corpus: arithmetic and reconciliation are computed by code, never by a language model's opinion. Where the deep-check passes used an LLM, its role was strictly to *propose* candidate findings from the extracted corpus; every candidate was then verified by deterministic re-extraction and computation against the source documents before admission, and several candidates were rejected or withdrawn at that step (§3.4). The workflow is therefore stated plainly: **AI proposes → code verifies → the officer decides.** No finding in this report rests on a language model's say-so.
 
 ### 3.2 The audit rule
 
@@ -10590,7 +10590,7 @@ Station master table (chainage per source):
 - **Severity:** Minor · **Check:** tcs-schedule · **Root cause:** RC-R5-TCS Schedule assigns 56,230 m of main carriagewa
 - **Finding:** The issued TCS Schedule covers the full design length (126 segments, 56,230 m, Ch. 116+670 to 172+900). Main-carriageway quantities are measured TCS-wise only in Mes-MCW(RE), whose TCS length table totals 54,187.45 m; Mes-MCW(Wid) contains no TCS rows and all-zero quantities, and Abs-MCW(Wid) is likewise all-zero. The unmeasured 2,042.55 m is spread over 12 TCS types (largest: TCS-13A 620 m, TCS-4 307 m, TCS-1 293.50 m, TCS-3 208.05 m). Part of the TCS-13A gap may be flyover deck length measured in the structure sheets; the remaining ~1,422 m over ordinary running types has no explanation visible in the workbook. All measured layer quantities themselves recompute exactly from the Mes blocks to the abstracts (GSB/WMM/DBM/BC verified to within 0.01 cum), so this is a length-coverage gap, not an arithmetic error. The final pass (C2 remainder) quantified the gap layer by layer from the TCS Schedule x Lane Configuration widths: the structure-length share is GSB 6,126.64 cum (Rs. 1,10,97,734 at the item-8 rate, flexible part), WMM 6,520.53 cum (Rs. 1,19,00,750), DBM 1,238.49 cum (Rs. 1,04,58,491), BC 990.79 cum (Rs. 97,80,227), primer coat 26,082.13 sqm (Rs. 9,67,908), tack coat over DBM 24,769.77 sqm (Rs. 2,82,623) and geogrid 26,082.13 sqm (Rs. 39,64,484). The abstracts' net-length basis is a stated convention in the Lane Configuration sheet; what remains unexplained is where the structure-length MCW work is measured.
 - **Evidence:**
-  - TCS Schedule NH-753B (02-09-2026).pdf — whole schedule (126 segments): Independent parse this round: 126 segments totalling 56,230 m; agrees with the deep-check pass Agent 5's independent parse (126 segments, 56,230 m). Per-type totals include TCS-1 19,325 m, TCS-13A 1,060 m, TCS-4 2,140 m. [segments: 126; total_length_m: 56230]
+  - TCS Schedule NH-753B (02-09-2026).pdf — whole schedule (126 segments): Independent parse this round: 126 segments totalling 56,230 m; agrees with the deep-check pass's independent parse (126 segments, 56,230 m). Per-type totals include TCS-1 19,325 m, TCS-13A 1,060 m, TCS-4 2,140 m. [segments: 126; total_length_m: 56230]
   - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheets 'Mes-MCW(RE)', 'Mes-MCW(Wid)', 'Abs-MCW(Wid)': Mes-MCW(RE) item-1 TCS table re-summed per type totals 54,187.45 m, matching the sheet's own printed total 54,187.45; Mes-MCW(Wid) has 0 TCS rows and all-zero quantities (full-sheet scan, twice); Abs-MCW(Wid) amounts all zero. [gap_m: 2042.55; gap_pct: 3.63; mes_re_total_m: 54187.45; mes_wid_tcs_rows: 0]
   - Cost Estimate - Road works (R4) (15.09.2026).xlsx — TCS Schedule x 'Lane Configuration' (the final pass C2 theoretical-volume pass): Per-layer structure-length share of the 2,042.55 m gap, theoretical volume at full schedule length minus theoretical volume at net length, priced at Abs-MCW(RE) rates. [gsb_cum: 6126.64; gsb_rs: 11097734; wmm_cum: 6520.53; wmm_rs: 11900750; dbm_cum: 1238.49; dbm_rs: 10458491; bc_cum: 990.79; bc_rs: 9780227; primer_sqm: 26082.13; primer_rs: 967908; tack13_sqm: 24769.77; tack13_rs: 282623; geogrid_sqm: 26082.13; geogrid_rs: 3964484]
 - **Rule / logic:** Quantity recompute (fix-list C2) — TCS schedule length x measurement coverage reconciliation; every scheduled metre should be measured exactly once.
@@ -13318,157 +13318,157 @@ station chainages per source (corrected after deep-check red-team review)
 ## F-035 (v4 F-049) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C1) — PDF cost-table recomputation.
+extended-pass deep sweep (Deep-sweep candidate C1) — PDF cost-table recomputation.
 ```
 
 ## F-036 (v4 F-050) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C2) — RECAP percentage build-up.
+extended-pass deep sweep (Deep-sweep candidate C2) — RECAP percentage build-up.
 ```
 
 ## F-037 (v4 F-051) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C3) — workbook structure-count reconciliation.
+extended-pass deep sweep (Deep-sweep candidate C3) — workbook structure-count reconciliation.
 ```
 
 ## F-038 (v4 F-052) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C4) — workbook structure-count reconciliation.
+extended-pass deep sweep (Deep-sweep candidate C4) — workbook structure-count reconciliation.
 ```
 
 ## F-039 (v4 F-053) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C5) — PDF table arithmetic.
+extended-pass deep sweep (Deep-sweep candidate C5) — PDF table arithmetic.
 ```
 
 ## F-040 (v4 F-054) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C6) — PDF table arithmetic.
+extended-pass deep sweep (Deep-sweep candidate C6) — PDF table arithmetic.
 ```
 
 ## F-041 (v4 F-055) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C7) — PDF table arithmetic.
+extended-pass deep sweep (Deep-sweep candidate C7) — PDF table arithmetic.
 ```
 
 ## F-042 (v4 F-056) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C8) — PDF table arithmetic.
+extended-pass deep sweep (Deep-sweep candidate C8) — PDF table arithmetic.
 ```
 
 ## F-043 (v4 F-057) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C9) — workbook rate consistency.
+extended-pass deep sweep (Deep-sweep candidate C9) — workbook rate consistency.
 ```
 
 ## F-044 (v4 F-058) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C11) — measurement-to-abstract trace.
+extended-pass deep sweep (Deep-sweep candidate C11) — measurement-to-abstract trace.
 ```
 
 ## F-045 (v4 F-059) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C12) — measurement-sheet hygiene.
+extended-pass deep sweep (Deep-sweep candidate C12) — measurement-sheet hygiene.
 ```
 
 ## F-046 (v4 F-060) — field: rule_reference
 
 ```
-extended-pass deep sweep (Agent 1 candidate C13) — PDF table arithmetic.
+extended-pass deep sweep (Deep-sweep candidate C13) — PDF table arithmetic.
 ```
 
 ## F-047 (v4 F-061) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-01) — defined-term consistency.
+extended-pass text consistency (Cross-check candidate A2-01) — defined-term consistency.
 ```
 
 ## F-048 (v4 F-062) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-02) — cross-table station identity.
+extended-pass text consistency (Cross-check candidate A2-02) — cross-table station identity.
 ```
 
 ## F-049 (v4 F-063) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-03) — cross-table station identity.
+extended-pass text consistency (Cross-check candidate A2-03) — cross-table station identity.
 ```
 
 ## F-050 (v4 F-064) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-04) — cross-report fact consistency.
+extended-pass text consistency (Cross-check candidate A2-04) — cross-report fact consistency.
 ```
 
 ## F-051 (v4 F-065) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-05) — internal fact consistency.
+extended-pass text consistency (Cross-check candidate A2-05) — internal fact consistency.
 ```
 
 ## F-052 (v4 F-066) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-06) — cross-report fact consistency.
+extended-pass text consistency (Cross-check candidate A2-06) — cross-report fact consistency.
 ```
 
 ## F-053 (v4 F-067) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-07) — internal fact consistency.
+extended-pass text consistency (Cross-check candidate A2-07) — internal fact consistency.
 ```
 
 ## F-054 (v4 F-068) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-08) — TCS description consistency.
+extended-pass text consistency (Cross-check candidate A2-08) — TCS description consistency.
 ```
 
 ## F-055 (v4 F-069) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-10) — TCS description consistency.
+extended-pass text consistency (Cross-check candidate A2-10) — TCS description consistency.
 ```
 
 ## F-056 (v4 F-070) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-09) — TCS description consistency.
+extended-pass text consistency (Cross-check candidate A2-09) — TCS description consistency.
 ```
 
 ## F-057 (v4 F-071) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-11) — cross-document count consistency.
+extended-pass text consistency (Cross-check candidate A2-11) — cross-document count consistency.
 ```
 
 ## F-058 (v4 F-072) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-12) — template carry-over detection.
+extended-pass text consistency (Cross-check candidate A2-12) — template carry-over detection.
 ```
 
 ## F-059 (v4 F-073) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-13) — presentation hygiene.
+extended-pass text consistency (Cross-check candidate A2-13) — presentation hygiene.
 ```
 
 ## F-060 (v4 F-074) — field: rule_reference
 
 ```
-extended-pass text consistency (Agent 2 candidate A2-14) — internal list consistency.
+extended-pass text consistency (Cross-check candidate A2-14) — internal list consistency.
 ```
 
 ## F-086 (v4 F-100) — field: description
@@ -13517,7 +13517,7 @@ integrate as propagation, not an independent finding (part of the Relation to v3
 
 _Finding references in this appendix use v4.1 numbering (v4.1 F-034/035/036 = v5 F-033/034/035)._
 
-Sources: deep-check agent6 `money-chain-recomputation.md` (§9.2 propagation analysis, recomputed from the printed figures), agent2 `recap_lines.json`, and the v4.1 findings F-035/F-086/F-087/F-088 evidence. RECAP (HAM) and RECAP (EPC) carry **identical** sub-estimate lines (rows 4–20); they diverge only below row 21. Table 10-1's per-line values are known only for the three lines that differ (F-086/F-087/F-088) and for its printed totals; Table 14-1 states totals only (in Rs. crore, 2 dp). Cells that a source does not state at line level are marked "— (total only)" rather than filled by inference.
+Sources: the deep-check pass's `money-chain-recomputation.md` (§9.2 propagation analysis, recomputed from the printed figures), the RECAP line trace `recap_lines.json`, and the v4.1 findings F-035/F-086/F-087/F-088 evidence. RECAP (HAM) and RECAP (EPC) carry **identical** sub-estimate lines (rows 4–20); they diverge only below row 21. Table 10-1's per-line values are known only for the three lines that differ (F-086/F-087/F-088) and for its printed totals; Table 14-1 states totals only (in Rs. crore, 2 dp). Cells that a source does not state at line level are marked "— (total only)" rather than filled by inference.
 
 ## The 17 sub-estimate lines (Rs.)
 
@@ -13542,7 +13542,7 @@ Sources: deep-check agent6 `money-chain-recomputation.md` (§9.2 propagation ana
 | 17 | Bus Bay | 90,10,982.00 | **78,84,312** (F-087: −11,26,670.00) | — |
 | | **Total Civil Cost** | **7,90,07,95,909.51** | **7,90,15,23,821** (printed total; its lines sum to Rs. 1 more) | **790.08 crore** ✓ agrees with RECAP |
 
-"Agrees" = agent6's line-by-line isolation: exactly three of Table 10-1's 17 lines differ from RECAP/their source abstracts; the other 14 agree at whole-rupee precision, carrying Rs. 0.59 of aggregate rounding across four lines. Table 14-1 (p.57) restates only the totals — Civil Cost excl. taxes 790.08 crore, Civil+Utility+Cess+GST 991.62 crore, TPC 1,252.58 crore, LA 52.69 crore, Utility 42.37 crore — all agreeing with RECAP (HAM) within tolerance.
+"Agrees" = the deep-check pass's line-by-line isolation: exactly three of Table 10-1's 17 lines differ from RECAP/their source abstracts; the other 14 agree at whole-rupee precision, carrying Rs. 0.59 of aggregate rounding across four lines. Table 14-1 (p.57) restates only the totals — Civil Cost excl. taxes 790.08 crore, Civil+Utility+Cess+GST 991.62 crore, TPC 1,252.58 crore, LA 52.69 crore, Utility 42.37 crore — all agreeing with RECAP (HAM) within tolerance.
 
 ## The build-up below Total Civil Cost (Rs.)
 
@@ -13569,12 +13569,12 @@ Table 10-1 (A) − RECAP (A) = 8,40,42,67,873.00 − 8,40,35,32,682.16 = **Rs. 7
 | Bus Bay line (F-087) | −11,26,670.00 | Table 10-1 Sr.17 vs RECAP C20 / 'Abs-Bus Bay'!F13 |
 | Junction Development line (F-088) | +5,923.04 | Table 10-1 Sr.14 vs RECAP C17 / 'Abs-Junction'!G17 |
 | **Subtotal — the three findings** | **+7,27,911.90** | |
-| Labour Cess @ 1% on Table 10-1's higher civil cost | +7,278.90 | cess is 1% of Total Civil Cost in both build-ups; Table 10-1 cess Rs. 7,90,15,238 (whole rupees, derived from its printed (A) − civil − utility) vs RECAP cess Rs. 7,90,07,959.10; agent6 §9.2 recomputes the same +7,278.90 from the printed figures |
-| **Residual** | **+0.04** | sub-rupee: whole-rupee rounding inside Table 10-1 (its printed lines carry paise-level differences of Rs. 0.59 in aggregate per agent6, and its printed civil total is Rs. 1 less than the sum of its own lines) |
+| Labour Cess @ 1% on Table 10-1's higher civil cost | +7,278.90 | cess is 1% of Total Civil Cost in both build-ups; Table 10-1 cess Rs. 7,90,15,238 (whole rupees, derived from its printed (A) − civil − utility) vs RECAP cess Rs. 7,90,07,959.10; the §9.2 recomputation gives the same +7,278.90 from the printed figures |
+| **Residual** | **+0.04** | sub-rupee: whole-rupee rounding inside Table 10-1 (its printed lines carry paise-level differences of Rs. 0.59 in aggregate per the deep-check recomputation, and its printed civil total is Rs. 1 less than the sum of its own lines) |
 | **Total** | **+7,35,190.84** | ✓ closes exactly |
 
 **Conclusion on the "unexplained Rs. 7,278.94":** it is **not** an untraced line. Rs. 7,278.90 of it is the Labour Cess effect — cess is charged at 1% on the (already higher) Table 10-1 civil cost, so the three stale lines propagate into (A) twice: once directly and once through cess. The remaining **Rs. 0.04** is whole-rupee rounding inside Table 10-1 and is untraced at line level (it is below the Rs. 1 tolerance). Because the remainder *was* traced, the fallback sentence proposed in the fix list ("Rs. 7,278.94 (0.99% of the gap) remains untraced at line level…") should **not** be used; the correct report sentence is:
 
 > "The (A) difference of Rs. 7,35,190.84 between Table 10-1 and RECAP is fully explained: Rs. 7,27,911.90 from the three stale sub-estimate lines (F-086, F-087, F-088) and Rs. 7,278.90 from Labour Cess at 1% charged on Table 10-1's higher civil cost; the residual Rs. 0.04 is whole-rupee rounding inside Table 10-1."
 
-Downstream (agent6 §9.2, recomputed): the (A) gap propagates to GST (+1,32,334.21), (B) (+8,67,525.05), (C) (+9,34,136.23), (D) (+73,151.12), (E) (+14,704.00) and TPC (+10,21,992.36 = F-035). It propagates nowhere else: Table 14-1 and the PPT carry RECAP values.
+Downstream (§9.2, recomputed): the (A) gap propagates to GST (+1,32,334.21), (B) (+8,67,525.05), (C) (+9,34,136.23), (D) (+73,151.12), (E) (+14,704.00) and TPC (+10,21,992.36 = F-035). It propagates nowhere else: Table 14-1 and the PPT carry RECAP values.

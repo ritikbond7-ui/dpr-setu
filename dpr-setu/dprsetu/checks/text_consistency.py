@@ -1,4 +1,4 @@
-"""Check: extended-pass text consistency (Agent 2 candidates A2-01…A2-14).
+"""Check: extended-pass text consistency (Cross-check candidates A2-01…A2-14).
 
 Cross-document consistency of the *narrative* layer the v2 suite did not
 compare: which IRC manual Schedule D designates, where the traffic survey
@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # annotation only; avoids a runtime import cycle
     from ..ingest import Corpus, PdfDoc
 
 CHECK = "text-consistency"
-RULE = "extended-pass text consistency (Agent 2 candidate {})"
+RULE = "extended-pass text consistency (Cross-check candidate {})"
 
 
 def _flat(pdf: PdfDoc) -> str:
