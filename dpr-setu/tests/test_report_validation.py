@@ -1,4 +1,4 @@
-"""Round 5 fix A2: build-time validation — empty officer-facing field = error."""
+"""the review pass fix A2: build-time validation — empty officer-facing field = error."""
 import pytest
 
 from dprsetu.model import Evidence, Finding

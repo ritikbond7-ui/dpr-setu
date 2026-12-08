@@ -82,7 +82,7 @@ def money_close(a: float, b: float, abs_tol: float = 2.0, rel_tol: float = 0.000
 
     LEGACY loose band — kept only for backward compatibility. Its 0.05%
     relative term is ≈₹1.58 lakh on a ₹31.6 crore line, which swallows
-    every last-two-digit swap at DPR scale (Round-5 seeded test: 0/10 on
+    every last-two-digit swap at DPR scale (review-pass seeded test: 0/10 on
     money digit swaps). New and audited call sites use the tiered helpers
     below instead; do not add new call sites with these defaults.
     """
@@ -90,14 +90,14 @@ def money_close(a: float, b: float, abs_tol: float = 2.0, rel_tol: float = 0.000
 
 
 # ---------------------------------------------------------------------------
-# Tiered money comparison (Round 6, workstream ws-tol)
+# Tiered money comparison (tiered tolerance)
 #
 # Tier 1 — EXACT-EXPECTATION: the two sides are supposed to be the SAME
 # number recomputed (quantity x rate, sum of lines vs stated total, RECAP
 # line vs the abstract total it books, printed column sum vs Grand Total).
 # Only paise / small-rupee rounding is legitimate, so there is NO relative
 # term: a percentage of a crore-scale value is exactly the hole digit swaps
-# fell through in Round 5.
+# fell through in the review pass.
 #
 # Tier 2 — ROUNDING-CHAIN: one side is derived from the other through a
 # percentage or a printed/rounded restatement (Labour Cess = 1% of civil,

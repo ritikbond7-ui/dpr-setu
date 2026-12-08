@@ -158,8 +158,7 @@ def run(corpus: Corpus) -> CheckOutcome:
                 continue
             best = min(candidates, key=lambda ab: abs(ab.stated_total - line["amount"]))
             # Tier 1 (exact-expectation): the RECAP line IS the abstract
-            # total carried over; no relative term (Round-6 ws-tol — this
-            # is the comparison that swallowed SD-01/02/03/27 in Round 5).
+            # total carried over; no relative term (tiered tolerance).
             if not money_close_exact(best.stated_total, line["amount"]):
                 # Before reporting a plain mismatch, test the numbering-
                 # collision explanation (verified root cause on the sample

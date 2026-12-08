@@ -1,4 +1,4 @@
-"""Shared extraction helpers for the Round-3 deep sweep.
+"""Shared extraction helpers for the extended-pass deep sweep.
 
 Two kinds of source are read here:
 

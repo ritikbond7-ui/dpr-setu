@@ -1,4 +1,4 @@
-"""Check: Round-3 deep sweep (Agent 1 candidates C1–C13).
+"""Check: extended-pass deep sweep (Agent 1 candidates C1–C13).
 
 A second, deeper pass over everything the v2 suite did not recompute:
 the Main Report's own cost table (Ch. 10) against the RECAP build-up, the
@@ -29,7 +29,7 @@ if TYPE_CHECKING:  # annotation only; avoids a runtime import cycle
     from ..ingest import Corpus
 
 CHECK = "deep-sweep"
-RULE = "Round-3 deep sweep (Agent 1 candidate {})"
+RULE = "extended-pass deep sweep (Agent 1 candidate {})"
 
 
 def _indian(text: str) -> float:
@@ -155,7 +155,7 @@ def _c2_debt_base(corpus, outcome):
                       and len(values[base_row]) > 1 else base_ref)
         expected = a_val * 0.70 * rate / 100.0
         # Tier 2 (rounding chain): percentage recompute on a stated base
-        # — Rs. 100 absolute, no relative term (Round-6 ws-tol).
+        # — Rs. 100 absolute, no relative term (tiered tolerance).
         if not money_close(stated, expected, abs_tol=100.0, rel_tol=0.0):
             problems.append((label.strip().rstrip(":"), stated, expected,
                              base_ref, base_label, formula))
@@ -695,8 +695,7 @@ def _c10_forest_la(corpus, outcome):
         stated = to_number(total_row[col]) if len(total_row) > col else None
         outcome.examined += len(data_rows)
         # Tier 1 (exact-expectation): Grand Total IS the printed column
-        # sum recomputed; no relative term (Round-6 ws-tol — this is the
-        # comparison that swallowed SD-22 in Round 5).
+        # sum recomputed; no relative term (tiered tolerance).
         if stated is not None and not money_close_exact(printed, stated):
             problems.append((label, printed, stated))
     if problems:

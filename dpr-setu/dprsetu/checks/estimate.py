@@ -72,7 +72,7 @@ def run(corpus: Corpus) -> CheckOutcome:
             checked += 1
             expected = item.quantity * item.rate
             # Tier 1 (exact-expectation): amount IS quantity x rate
-            # recomputed; no relative term (Round-6 ws-tol).
+            # recomputed; no relative term (tiered tolerance).
             if not money_close_exact(expected, item.amount, abs_tol=1.0):
                 diff = item.amount - expected
                 severity = "Major" if abs(diff) > 10000 or abs(diff) > 0.01 * max(1.0, abs(expected)) else "Minor"
@@ -105,7 +105,7 @@ def run(corpus: Corpus) -> CheckOutcome:
         if sheet.stated_total is not None:
             outcome.examined += 1
             # Tier 1 (exact-expectation): stated total IS the sum of the
-            # line amounts recomputed; no relative term (Round-6 ws-tol).
+            # line amounts recomputed; no relative term (tiered tolerance).
             if not money_close_exact(sum_amounts, sheet.stated_total):
                 diff = sheet.stated_total - sum_amounts
                 severity = "Major" if abs(diff) > 0.01 * max(1.0, abs(sheet.stated_total)) else "Minor"

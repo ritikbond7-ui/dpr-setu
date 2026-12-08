@@ -1,0 +1,13580 @@
+# DPR-Setu — Findings Report (v6)
+
+**Automated first-pass check of a Detailed Project Report — evidence-linked findings for review by the appraising officer.**
+
+| | |
+|---|---|
+| **Project** | NH-753B — 2-laning to 4-laning, GJ/MH Border–Netrang (HAM), design Ch. 116+670–172+900 (56.230 km) |
+| **Package reviewed** | Official NHAI sample DPR package — 15 documents |
+| **Tool** | DPR-Setu, v6 (prototype pipeline + deep-check pass + the review-pass fix & validation update + the final pass completion pass) |
+| **Run ID** | DPRSETU-20261208-V6 · 8 December 2026 · Ruleset: 19 check families + quantity-recompute (final pass); tiered money tolerance + digit-relation detection (the final pass); input SHA-256 manifest in Appendix C |
+| **Findings** | **99 — Critical 0 · Major 15 · Minor 50 · Advisory 34** |
+| **Distinct root causes** | **68** (the 99 findings are instances; see §1) |
+| **Items examined (pipeline)** | 3,709 |
+| **Deep-check coverage** | PDF pages 650 of 650 (100%) · workbook cells scanned 154,858 · formulas recalculated 84,287 |
+| **Team** | Team DHT — Ritik Raj, GL Bajaj Institute of Technology and Management, Greater Noida |
+| **Event** | NHAI Innovation Hackathon 8.0 |
+
+> DPR-Setu assists; the officer decides. The system has no approve function. Every finding below is generated from values actually extracted from the documents, and the evidence gives the exact document, page, sheet or row so the reviewing officer can verify each one at source.
+
+---
+
+
+<a id="toc"></a>
+
+## Contents
+
+1. [Executive summary](#s1) · 2. [Severity profile](#s2) (with the rupee-impact ladder, §2.1) · 3. [Methodology](#s3) (pipeline, audit rule, deep checks, red team, seeded-defect validation and tolerance redesign §3.5, severity rubric §3.6) · 4. [Coverage](#s4) · 5. [Check coverage](#s5) · 6. [Verified consistent](#s6) · 7. [Findings](#s7) · 8. [Limitations](#s8) · Appendices: A. Withdrawn findings · B. Version history · C. Run manifest & reproducibility · D. Glossary · E. Clause library · F. Audit trail · G. Cost reconciliation (B3)
+
+<a id="s1"></a>
+
+## 1. Executive summary
+
+DPR-Setu examined the complete NH-753B sample package — 15 documents, 3,709 pipeline items — and the deep-check pass then re-examined the package exhaustively: all **650 of 650 PDF pages**, **154,858 cells** of the Cost Estimate workbook (with **84,287 formulas recalculated** in LibreOffice; zero stale cached values were found), all **343 horizontal alignment elements**, all **130 vertical curves**, all **100 superelevation groups**, and all **17 RECAP lines in both the HAM and EPC summaries**. The result, after the review-pass fix and validation pass and the final completion pass, is **99 findings: 0 Critical, 15 Major, 50 Minor and 34 Advisory** — 99 recorded instances that reduce to **68 distinct root causes** (see the grouping note below).
+
+**How the 99 relate to earlier versions.** Version 3 reported 74 findings. The deep-check pass added 31 new findings and withdrew 3 after re-examination showed they were not errors: 74 + 31 − 3 = 102. The v4.1 fix update filled the 24 findings issued without a suggested action, consolidated the nine per-document signature advisories into one grouped finding and the four K-value advisories into one grouped finding, and renumbered sequentially: 102 − 8 − 3 = 91. The review pass then worked through a 42-point external review of the package itself: 91 − 1 + 5 = 95. **the final pass (this report)** completed the work the review pass had explicitly left undone: the money-comparison tolerance was redesigned (tiered bands plus digit-relation detection, §3.5) and the seeded-defect test re-run; the drawing-side structure inventory was completed by rasterising and OCR-reading the Plan & Profile structure-detail tables, closing the review pass's C1 limitation (§4); the C2 remainder — schedule-only theoretical volumes and the full service-road reconciliation — was computed, producing **4 new findings (F-096–F-099)** and per-layer quantification of the existing length-gap finding (F-091); the RECAP (HAM) cost chain was charted stage by stage with its break points (§2.1); and evidence crops for the top Major findings were prepared for the dashboard. The final pass also corrected one labelling error of the review pass's own making: the v5 report narrative cited the financing/IDC finding as F-035, but `findings.json` — the canonical record in every version — numbers it **F-036** (F-035 is the Table 10-1 restatement). Every citation in this report follows the JSON IDs; no finding was renumbered. 95 + 4 = 99. Every ID in this report is the v6 numbering, which is identical to v5 for F-001–F-095; the v5 → v6 mapping is append-only and is recorded in `the validation notes`.
+
+**Read the 15 Majors as 12 root causes, not as 15 independent defects.** Three of them — **F-007, F-010 and F-023** — are one root cause (a sub-estimate numbering collision) seen from three angles; **F-036 and F-088** share one root cause (the financing/IDC wrong base — F-088 is its propagation into Table 10-1, whose restatement is F-035). The distinct Major root causes are:
+
+1. **Utility Shifting is booked from a hard-coded figure (F-062).** RECAP books Utility Shifting from a hard-coded Rs. 50 crore inside the formula (`=500000000/1.18`), while the workbook's own UTILITY sheet totals Rs. 10.00 crore — a gap of **Rs. 32.37 crore** on the (A) base. Its direction cannot be settled from the package (see the impact ladder, §2.1).
+2. **A hidden duplicate sheet contradicts the live estimate (F-063).** The hidden, misspelled sheet 'Grade Seperator' totals **Rs. 415.70 crore**, against the live 'Grade Separator' sheet feeding RECAP at **Rs. 66.77 crore**.
+3. **The adopted design traffic cannot be reproduced (F-075).** The adopted 75 MSA does not follow from the project's own inputs: recomputation gives **67.30 MSA** for a 20-year design life and **72.72 MSA** through 2048 — and the Main Report's own Table 4-6 states 72.72 MSA.
+4. **The axle-load survey contradicts its own sample basis (F-077).** The reports place the survey near Netrang, while the sample table on which the vehicle damage factors rest uses a different station basis.
+5. **Two design speeds for the same curves (F-082).** The Curve Reports workbook states two different design speeds for **29 vertical-curve PVIs**; on the single derived K basis adopted in the review pass, the design-speed conflict decides the K verdict for 14 of the 29 (8 fail at either speed, 7 pass at either speed).
+6. **Financing lines are computed on the wrong base (F-036, propagated as F-088).** RECAP (HAM) computes Financing Cost and Interest During Construction on Total Civil Cost instead of the labelled Debt = 70% of (A). Correcting this one error restates the headline: **corrected Total Project Cost (HAM) = Rs. 1,256.67 crore**, against the printed Rs. 1,252.58 crore.
+7. **The Main Report states two different Total Project Costs (F-035).** Table 10-1 restates the cost build-up on a stale base and differs from RECAP (HAM) by Rs. 10,21,992.36, while Table 14-1 agrees with RECAP; the gap is now fully reconciled line by line (Appendix G).
+8. **A stale structure summary inside the workbook (F-037).** The 'Summary Str.' block contradicts the workbook's own structure costing sheets on every structure count.
+9. **One contract, two 'Manuals' (F-047).** Schedule D designates both IRC SP:73-2018 and IRC SP:84-2019 as 'the Manual', leaving every later clause that invokes 'the Manual' ambiguous.
+10. **The numbering collision itself (F-007, F-010, F-023).** RECAP books the 'breast wall' abstract at Sub Estimate No. 12 while the abstract declares No. 11, and two abstracts declare No. 11 — the kind of defect that silently mis-files every downstream reference.
+11. **Rigid-section GSB is billed twice (F-096, new in the final pass).** The TCS-13A/13B GSB rows (3,360 cum) sit inside Abs-MCW(RE) item 8's total and are booked again as item 15 — **Rs. 60,78,408** priced twice in the same abstract.
+12. **Service-road U-Turn quantities never reach the abstract (F-097, new in the final pass).** In Mes-SR(RE) items 7, 10 and 12 the Total formulas' SUM ranges end one row before the U-Turn row, so **Rs. 1,51,10,565** of measured GSB, WMM and tack coat is never abstracted — while the same element is included in eight sibling items.
+
+One former Major is **no longer in this list**: the RECAP (HAM) final-total label (v4.1 F-009) was settled in the review pass by reading the sheet's formulas — component (B) is already inside (C)'s formula, the printed total is arithmetically correct, and the finding is restated as a label-only **Advisory** (F-009 in this report), consistent with its EPC twin.
+
+None of these is a matter of engineering judgement. Each is a systematic, verifiable inconsistency between documents that exhaustive software checking catches every time, identically, with proof — and each is stated with the conflicting values and their exact locations so the officer can confirm or dismiss it in minutes.
+
+<a id="s2"></a>
+
+## 2. Severity profile
+
+<svg width="560" height="118" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, sans-serif"><rect x="110" y="4" width="0" height="20" fill="#B0232B"/><text x="0" y="19" font-size="13">Critical</text><text x="118" y="19" font-size="13" font-weight="bold">0</text><rect x="110" y="32" width="126" height="20" fill="#D9531E"/><text x="0" y="47" font-size="13">Major</text><text x="244" y="47" font-size="13" font-weight="bold">15</text><rect x="110" y="60" width="420" height="20" fill="#E88B2E"/><text x="0" y="75" font-size="13">Minor</text><text x="538" y="75" font-size="13" font-weight="bold">50</text><rect x="110" y="88" width="286" height="20" fill="#0E7C7B"/><text x="0" y="103" font-size="13">Advisory</text><text x="404" y="103" font-size="13" font-weight="bold">34</text></svg>
+
+| Severity | Findings | Share | Meaning |
+|---|---:|---:|---|
+| Critical | 0 | 0% | Would block sanction outright |
+| Major | 15 | 15.2% | Material inconsistency requiring resolution or a recorded clarification |
+| Minor | 50 | 50.5% | Local error or mismatch to correct at revision |
+| Advisory | 34 | 34.3% | Verification prompt — the check records a limitation or a point to confirm |
+| **Total** | **99** | **100%** | |
+
+### 2.1 Rupee-impact ladder (B4)
+
+The corrected-TPC headline reflects **only F-036**. Every other Major's rupee effect is stated separately below — they act on different documents or are indeterminate, and must not be added into a single corrected total.
+
+| Finding (v6) | Severity now | Rs. impact | Direction | Confidence | Basis |
+|---|---|---:|---|---|---|
+| F-007 | Major | 0 | 0 | High | Numbering collision (HAM twin); every rupee is present, the No. 12 abstract is booked under the wrong number. |
+| F-009 | Advisory | 0 | 0 | High | Label-only (B1 verdict): (B) is already inside (C)'s formula; printed TPC arithmetically correct. Downgrade to Advisory per b1-verdict.md. |
+| F-010 | Major | 0 | 0 | High | Numbering collision (EPC twin of F-007). |
+| F-023 | Major | 0 | 0 | High | Same numbering collision seen from the abstracts (two sheets declare No. 11). |
+| F-035 | Major | 10,21,992.36 | + (Table 10-1 TPC above RECAP TPC) | High | Table 10-1 restated on a stale base; fully propagated in b3-reconciliation.md. Affects Table 10-1 only — RECAP and Table 14-1 agree. |
+| F-036 | Major | 4,09,27,800.66 | − (TPC understated) | High | Financing + IDC computed on C21 instead of Debt = 70% of (A); corrected TPC = Rs. 12,56,67,38,173.30 (Rs. 1,256.67 crore). This is the sole component of the report's corrected-TPC headline. |
+| F-037 | Major | — | Indeterminate | High (on counts) | 'Summary Str.' contradicts the costing sheets on every structure count (box culvert 28 vs 95; pipe culvert 55 vs 22; minor bridge 11 vs 26; major bridge 2 vs the sheets' count); counts, not money — no rupee impact is stated in the finding. |
+| F-047 | Major | — | Indeterminate | High | Contract-interpretation defect (two manuals designated 'the Manual'); no direct rupee figure. |
+| F-062 | Major | 32,37,28,813.56 at the (A) level (Rs. 32.37 crore gap) | Indeterminate — if the UTILITY sheet's Rs. 10 crore governs, (A) and everything downstream (GST, centages, TPC) is overstated; if the Rs. 50 crore provision governs, there is no error in amount, only in method | Medium | Booked utility = Rs. 42,37,28,813.56 excl. GST (hard-coded 50 crore / 1.18) vs UTILITY sheet total Rs. 10,00,00,000; the sheet does not state whether its total is incl. or excl. GST, and no utility plan is in the package (F-005) — so the direction cannot be settled from the package. Downstream TPC effect, if the sheet governs, would exceed Rs. 32.37 crore (GST + centages ride on (A)); not computed here because the premise is unsettled. |
+| F-063 | Major | 0 in RECAP; Rs. 4,15,69,74,996.90 conflicting total sits in the hidden sheet | 0 / Indeterminate | High | The hidden 'Grade Seperator' sheet does not feed RECAP (verified by reference search), so the printed cost is unaffected; the exposure is that a reader of the workbook meets a Rs. 415.70 crore total contradicting the live Rs. 66.77 crore. |
+| F-075 | Major | — | Indeterminate (design is conservative: adopted 75 MSA > reproducible 67.30 / 72.72 MSA) | High | Design-traffic traceability defect; any cost effect would come through pavement thickness, which the finding does not quantify. |
+| F-077 | Major | — | Indeterminate | High | Axle-load survey location contradicts its sample basis (Netrang CVPD 146 vs Sagbara CVPD 3,153); VDFs — and hence MSA and pavement design — rest on an unsettled station, but no rupee figure follows from the package. |
+| F-082 | Major | — | Indeterminate | High | Two design speeds for 29 PVIs (see the K-table verification record); a safety/design-compliance exposure, not a costed one. |
+| F-085 | Minor | 18,48,658.86 | + (Table 10-1 line above RECAP/source) | High | Root-cause line of F-035 (Grade Separated Structure, Table 10-1 Sr.7). Component of F-035's Rs. 10,21,992.36 — do not add separately. |
+| F-088 | Major | 4,09,28,393.54 | − (inside Table 10-1's (C) and TPC) | High | Propagation of F-036's wrong-base computation into Table 10-1 on Table 10-1's own base (figure as stated in the finding; it differs from F-036's Rs. 4,09,27,800.66 by Rs. 592.88 because the base differs). Component of the Table 10-1 restatement — do not add to F-036. |
+| F-096 | Major | 60,78,408 | + (quantity priced twice — printed civil cost too high) | High | Rigid-section GSB (TCS-13A/13B, 3,360 cum) is inside Abs-MCW(RE) item 8's block total and booked again as item 15 at Rs. 1,809.05/cum (the final pass C2; verified by two independent recomputes + formula inspection). |
+| F-097 | Major | 1,51,10,565 | − (measured but never abstracted) | High | Mes-SR(RE) items 7/10/12 SUM ranges end one row before the U-Turn row: GSB Rs. 65,75,346 + WMM Rs. 82,81,482 + tack Rs. 2,53,737 measured but not abstracted (the final pass C2). |
+| F-098 | Minor | 3,64,628 | + (quantity too high vs sibling basis) | High | Abs-MCW(RE) item 11 tack coat measured on the full schedule length while every sibling layer uses the net length: 26,082.13 sqm excess (the final pass C2). Component of the F-091 length-gap family — do not add to it. |
+| F-099 | Advisory | −1,28,53,524 | − (negative payable line inside the abstract total) | High | Abs-SR(RE) item 4 books embankment-from-borrow as −86,398.63 cum; the earthwork balance itself reconciles to SR VOL, so this is a presentation/plug defect (the final pass C2). |
+
+**TPC bridge (HAM), Rs. crore** — only F-036 moves the headline; F-062's Rs. 32.37 crore is an unresolved potential on the (A) base and is deliberately NOT in this bridge:
+
+<svg width="560" height="86" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, sans-serif"><rect x="150" y="4" width="376" height="20" fill="#0B2C4A"/><text x="0" y="19" font-size="12">Printed TPC</text><text x="532" y="19" font-size="12" font-weight="bold">1,252.58</text><rect x="150" y="32" width="1" height="20" fill="#D9531E"/><rect x="150" y="32" width="377" height="20" fill="#FFFFFF"/><rect x="150" y="32" width="1" height="20" fill="#D9531E"/><text x="0" y="47" font-size="12">+ F-036 correction</text><text x="160" y="47" font-size="12" fill="#D9531E">+4.09 (Financing/IDC on the labelled Debt base)</text><rect x="150" y="60" width="377" height="20" fill="#0E7C7B"/><text x="0" y="75" font-size="12">Corrected TPC</text><text x="533" y="75" font-size="12" font-weight="bold">1,256.67</text></svg>
+
+**Cost chain with break points (the final pass, E4).** The full 14-stage RECAP (HAM) build-up — Total Civil Cost Rs. 790.08 crore through cess, utility, GST, financing/IDC, centages and (E) items to the printed Total Project Cost of **Rs. 1,252.58 crore** — with every finding that bites on the chain marked at its stage, and the corrected line (F-036 only) ending at **Rs. 1,256.67 crore**. F-062's utility branch is drawn dashed and is never added to either cumulative line, because its direction is indeterminate.
+
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="660" height="385" viewBox="0 0 980 571" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, sans-serif" role="img" aria-label="Cost chain with break points, RECAP (HAM)"><text x="0" y="18" font-size="14" font-weight="bold" fill="#0B2C4A">Cost chain — RECAP (HAM), Rs. crore (cumulative)</text><line x1="300" y1="28" x2="300" y2="439" stroke="#ECEFF1"/><text x="300" y="451" font-size="9" fill="#666" text-anchor="middle">0</text><line x1="401" y1="28" x2="401" y2="439" stroke="#ECEFF1"/><text x="401" y="451" font-size="9" fill="#666" text-anchor="middle">250</text><line x1="503" y1="28" x2="503" y2="439" stroke="#ECEFF1"/><text x="503" y="451" font-size="9" fill="#666" text-anchor="middle">500</text><line x1="604" y1="28" x2="604" y2="439" stroke="#ECEFF1"/><text x="604" y="451" font-size="9" fill="#666" text-anchor="middle">750</text><line x1="706" y1="28" x2="706" y2="439" stroke="#ECEFF1"/><text x="706" y="451" font-size="9" fill="#666" text-anchor="middle">1,000</text><line x1="807" y1="28" x2="807" y2="439" stroke="#ECEFF1"/><text x="807" y="451" font-size="9" fill="#666" text-anchor="middle">1,250</text><text x="0" y="47" font-size="11">Total Civil Cost (17 sub-estimates)</text><rect x="300" y="36" width="321" height="16" fill="#0B2C4A"><title>Total Civil Cost (17 sub-estimates): +Rs. 790.08 cr (RECAP (HAM)!C21), cumulative Rs. 790.08 cr</title></rect><text x="626" y="48" font-size="11" font-weight="bold">790.08</text><path d="M 683 44 l 6 -6 l 6 6 l -6 6 z" fill="#E88B2E"><title>F-007 ₹0</title></path><text x="0" y="60" font-size="10" fill="#E88B2E">F-007 ₹0</text><path d="M 683 44 l 6 -6 l 6 6 l -6 6 z" fill="#E88B2E"><title>F-063 ₹0 in chain</title></path><text x="66" y="60" font-size="10" fill="#E88B2E">F-063 ₹0 in chain</text><text x="0" y="74" font-size="11">Labour Cess @ 1% of civil cost</text><rect x="621" y="63" width="3" height="16" fill="#0B2C4A"><title>Labour Cess @ 1% of civil cost: +Rs. 7.90 cr (RECAP (HAM)!C27), cumulative Rs. 797.98 cr</title></rect><text x="629" y="75" font-size="11" font-weight="bold">797.98</text><line x1="621" y1="59" x2="621" y2="63" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="101" font-size="11">Utility Shifting (excl. GST)</text><rect x="624" y="90" width="17" height="16" fill="#0B2C4A"><title>Utility Shifting (excl. GST): +Rs. 42.37 cr (RECAP (HAM)!C28), cumulative Rs. 840.35 cr</title></rect><text x="646" y="102" font-size="11" font-weight="bold">840.35</text><line x1="624" y1="86" x2="624" y2="90" stroke="#90A4AE" stroke-dasharray="2,2"/><path d="M 703 98 l 6 -6 l 6 6 l -6 6 z" fill="#E88B2E"><title>F-062 unresolved</title></path><text x="0" y="114" font-size="10" fill="#E88B2E">F-062 unresolved</text><text x="0" y="128" font-size="11">GST @ 18% on (A)</text><rect x="641" y="117" width="61" height="16" fill="#0B2C4A"><title>GST @ 18% on (A): +Rs. 151.26 cr (RECAP (HAM)!C30), cumulative Rs. 991.62 cr</title></rect><text x="707" y="129" font-size="11" font-weight="bold">991.62</text><line x1="641" y1="113" x2="641" y2="117" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="155" font-size="11">IC &amp; Pre-Operative expenses @ 1% on (A) (ii)</text><rect x="702" y="144" width="3" height="16" fill="#0B2C4A"><title>IC &amp; Pre-Operative expenses @ 1% on (A) (ii): +Rs. 8.40 cr (RECAP (HAM)!C32), cumulative Rs. 1,000.02 cr</title></rect><text x="711" y="156" font-size="11" font-weight="bold">1,000.02</text><line x1="702" y1="140" x2="702" y2="144" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="182" font-size="11">Financing Cost @ 1.5% on Debt (iii)</text><rect x="706" y="171" width="3" height="16" fill="#0B2C4A"><title>Financing Cost @ 1.5% on Debt (iii): +Rs. 8.30 cr (RECAP (HAM)!C33), cumulative Rs. 1,008.32 cr</title></rect><text x="714" y="183" font-size="11" font-weight="bold">1,008.32</text><line x1="706" y1="167" x2="706" y2="171" stroke="#90A4AE" stroke-dasharray="2,2"/><path d="M 771 179 l 6 -6 l 6 6 l -6 6 z" fill="#D9531E"><title>F-036 +0.53</title></path><text x="0" y="195" font-size="10" fill="#D9531E">F-036 +0.53</text><text x="0" y="209" font-size="11">Interest During Construction @ 10.13% p.a. on Debt (iv)</text><rect x="709" y="198" width="23" height="16" fill="#0B2C4A"><title>Interest During Construction @ 10.13% p.a. on Debt (iv): +Rs. 56.02 cr (RECAP (HAM)!C34), cumulative Rs. 1,064.34 cr</title></rect><text x="737" y="210" font-size="11" font-weight="bold">1,064.34</text><line x1="709" y1="194" x2="709" y2="198" stroke="#90A4AE" stroke-dasharray="2,2"/><path d="M 794 206 l 6 -6 l 6 6 l -6 6 z" fill="#D9531E"><title>F-036 +3.56</title></path><text x="0" y="222" font-size="10" fill="#D9531E">F-036 +3.56</text><text x="0" y="236" font-size="11">Contingencies @ 1% on (A) (v)</text><rect x="732" y="225" width="3" height="16" fill="#0B2C4A"><title>Contingencies @ 1% on (A) (v): +Rs. 8.40 cr (RECAP (HAM)!C36), cumulative Rs. 1,072.74 cr</title></rect><text x="740" y="237" font-size="11" font-weight="bold">1,072.74</text><line x1="732" y1="221" x2="732" y2="225" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="263" font-size="11">Price Escalation @ 2.5% p.a. x 2 on (A) (vi)</text><rect x="735" y="252" width="17" height="16" fill="#0B2C4A"><title>Price Escalation @ 2.5% p.a. x 2 on (A) (vi): +Rs. 42.02 cr (RECAP (HAM)!C37), cumulative Rs. 1,114.76 cr</title></rect><text x="757" y="264" font-size="11" font-weight="bold">1,114.76</text><line x1="735" y1="248" x2="735" y2="252" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="290" font-size="11">Supervision Charges @ 1% on (A) (vii)</text><rect x="752" y="279" width="3" height="16" fill="#0B2C4A"><title>Supervision Charges @ 1% on (A) (vii): +Rs. 8.40 cr (RECAP (HAM)!C38), cumulative Rs. 1,123.17 cr</title></rect><text x="761" y="291" font-size="11" font-weight="bold">1,123.17</text><line x1="752" y1="275" x2="752" y2="279" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="317" font-size="11">O&amp;M @ 2.5% of (A) with GST (viii)</text><rect x="756" y="306" width="10" height="16" fill="#0B2C4A"><title>O&amp;M @ 2.5% of (A) with GST (viii): +Rs. 24.79 cr (RECAP (HAM)!C39), cumulative Rs. 1,147.96 cr</title></rect><text x="771" y="318" font-size="11" font-weight="bold">1,147.96</text><line x1="756" y1="302" x2="756" y2="306" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="344" font-size="11">Forest Clearance &amp; Compensatory Afforestation (ix)</text><rect x="766" y="333" width="14" height="16" fill="#0B2C4A"><title>Forest Clearance &amp; Compensatory Afforestation (ix): +Rs. 35.13 cr (RECAP (HAM)!C41), cumulative Rs. 1,183.08 cr</title></rect><text x="785" y="345" font-size="11" font-weight="bold">1,183.08</text><line x1="766" y1="329" x2="766" y2="333" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="371" font-size="11">Land Acquisition (x)</text><rect x="780" y="360" width="21" height="16" fill="#0B2C4A"><title>Land Acquisition (x): +Rs. 52.69 cr (RECAP (HAM)!C42), cumulative Rs. 1,235.77 cr</title></rect><text x="807" y="372" font-size="11" font-weight="bold">1,235.77</text><line x1="780" y1="356" x2="780" y2="360" stroke="#90A4AE" stroke-dasharray="2,2"/><text x="0" y="398" font-size="11">Environmental Mitigation Measures (xi)</text><rect x="802" y="387" width="7" height="16" fill="#0B2C4A"><title>Environmental Mitigation Measures (xi): +Rs. 16.81 cr (RECAP (HAM)!C43), cumulative Rs. 1,252.58 cr</title></rect><text x="813" y="399" font-size="11" font-weight="bold">1,252.58</text><line x1="802" y1="383" x2="802" y2="387" stroke="#90A4AE" stroke-dasharray="2,2"/><path d="M 870 395 l 6 -6 l 6 6 l -6 6 z" fill="#E88B2E"><title>F-009 label-only ₹0</title></path><text x="0" y="411" font-size="10" fill="#E88B2E">F-009 label-only ₹0</text><text x="0" y="425" font-size="11" font-weight="bold">Corrected Total Project Cost</text><rect x="300" y="414" width="508" height="16" fill="#0E7C7B"/><rect x="808" y="414" width="2" height="16" fill="#D9531E"><title>F-036 correction: +Rs. 4.09 cr (Financing + IDC on the labelled Debt base)</title></rect><text x="815" y="426" font-size="11" font-weight="bold">1,256.67</text><text x="812" y="426" font-size="9" fill="#FFFFFF">+4.09</text><rect x="628" y="109" width="13" height="4" fill="none" stroke="#E88B2E" stroke-dasharray="4,3"><title>F-062 unresolved branch: if the UTILITY sheet (Rs. 10 cr) governs, this stage falls by Rs. 32.37 cr at the (A) level — direction indeterminate, NOT in the chain total</title></rect><text x="0" y="465" font-size="10" fill="#444">Printed chain sums to the printed TPC Rs. 1,252.58 cr (RECAP (HAM)!C45). Only the F-036 correction</text><text x="0" y="479" font-size="10" fill="#444">(Financing + IDC on the labelled Debt = 70% of (A), +Rs. 4.09 cr) is applied: corrected TPC Rs. 1,256.67 cr.</text><text x="0" y="493" font-size="10" fill="#444">F-062 (utility shifting, Rs. 32.37 cr gap at the (A) level) is an unresolved branch — direction indeterminate,</text><text x="0" y="507" font-size="10" fill="#444">shown dashed and never added. F-007 / F-063 / F-009 bite on the chain with Rs. 0 money effect.</text><text x="0" y="521" font-size="10" fill="#444">Financing/IDC = F-036 (findings.json, canonical — see the validation notes for the v5 labelling correction).</text></svg>
+
+
+
+<a id="s3"></a>
+
+## 3. Methodology
+
+### 3.1 Pipeline
+
+The package is ingested exactly as submitted. PDFs are text-extracted page by page (PyMuPDF); workbooks are loaded sheet by sheet in both cached-value and formula views (openpyxl); the alignment KMZ is parsed as coordinate geometry. Every extracted value carries its provenance — document, page, sheet, row — and no value enters a check without a return address. Checks are deterministic rules over that structured corpus: arithmetic and reconciliation are computed by code, never by a language model's opinion. Where the deep-check passes used LLM agents, their role was strictly to *propose* candidate findings from the extracted corpus; every candidate was then verified by deterministic re-extraction and computation against the source documents before admission, and several candidates were rejected or withdrawn at that step (§3.4). The workflow is therefore stated plainly: **agents propose → code verifies → the officer decides.** No finding in this report rests on a language model's say-so.
+
+### 3.2 The audit rule
+
+Two rules govern every finding in this report. **(1) No finding without evidence:** the `Finding` record cannot be constructed with an empty evidence list; each finding carries its conflicting values and their exact locations. **(2) No clause without verification:** a finding cites an IRC/MoRTH clause only where the verified clause map provides one (18 of the 99 findings carry a clause reference); where no clause governs a check, the report says so instead of inventing one.
+
+### 3.3 The six deep checks
+
+The deep-check pass added six deep checks on top of the v3 pipeline's 13 reporting families (19 check modules in total):
+
+| Deep check | What it re-performed |
+|---|---|
+| Drawings coverage | Full streaming text extraction of the two giant drawing PDFs (Plan & Profile, 83 pp, 373 MB; Road Furniture, 58 pp, 294 MB), closing the v3 sampling gap; 239 HIP blocks extracted, 98 unique HIP radii cross-checked against the Curve Reports workbook — 98/98 agree |
+| Workbook forensics | All 154,858 cells of the Cost Estimate workbook scanned; 84,287 formulas recalculated in LibreOffice (zero stale cached values); hidden sheets, hard-coded totals and external links inventoried |
+| Structures deep check | Schedule A / Schedule B structure populations re-derived list by list; Schedule B lists and the Main Report's Table 6-8 reconciled entry by entry |
+| Traffic & pavement recomputation | MSA projection, vehicle damage factors and pavement design inputs recomputed from the project's own survey data |
+| Alignment recomputation | All 343 horizontal elements, 130 vertical curves and 100 superelevation groups recomputed from the Curve Reports workbook |
+| Financial recomputation | The full money chain — sub-estimates → RECAP (HAM) and RECAP (EPC) → Main Report Tables 10-1 and 14-1 — re-added line by line; all 17 RECAP lines traced in both modes |
+
+### 3.4 Independent red team and robustness fixes
+
+An independent red team re-verified **25 findings** against the source documents: **PASS 20, PARTIAL 5, FAIL 0**. All five PARTIAL verdicts concerned evidence labelling only; the labels have since been corrected, and no finding's substance changed. The red team also stress-tested the tool itself. Two robustness defects it found — **RT-04** (a damaged PDF could be silently repaired and reported as a full-success run) and **RT-05** (raw exception text leaking into user-facing error messages) — were **fixed in the code and re-verified**: damaged-PDF runs now carry an explicit partial-data warning, and error messages are plain-language. **All 174 code tests pass** (149 through the review pass; 25 tolerance-tier tests added in the final pass).
+
+The same re-examination withdrew three v3 findings (numbered F-034, F-035, F-036 in v3/v4): Schedule A lists the *existing* inventory and Schedule B the *proposed* works — different populations, each reconciling internally and exactly — so the apparent count differences are not errors. The withdrawals are recorded in §8, not hidden.
+
+
+### 3.5 Validation: the seeded-defect test and the tolerance redesign (Rounds 5–6)
+
+A checker that has never been tested against known errors is an assertion, not a measurement. In the review pass, 39 known defects were injected into **copies** of the sample package's machine-readable files (digit swaps in money cells, a changed line total, deleted schedule rows, duplicated sub-estimate numbers, a broken formula, a hard-coded constant replacing a formula, chainage and MSA edits) and the coded pipeline was run on the seeded copies and on unmodified control copies. The final pass redesigned the money-comparison tolerance the review pass test had indicted, and re-ran the identical seeded suite. Measured results, reported as they came out:
+
+| Measure | the review pass (v5 code) | the final pass (v6 code) |
+|---|---|---|
+| Defects injected | 39 | 39 (identical manifest, regenerated byte-identical) |
+| Caught | 10 (25.6%) | **13 (33.3%)** |
+| Partially caught | 2 | 2 (the same two) |
+| Recall, designed-to-catch class (22 defects) | 9/22 (40.9%) | **12/22 (54.5%)** |
+| Money digit-swap class (10 defects) | **0/10** | **3/10** (SD-04, SD-05, SD-22) |
+| False positives | 2 — both LibreOffice recalculation variance, 0 from check logic | **2 — the same two, both recalculation variance, 0 from check logic** |
+
+**The tolerance redesign (the final pass).** the review pass's `money_close` allowed `max(Rs. 2, 0.05%)` — about Rs. 1.58 lakh of slack on a Rs. 31.6 crore feeder line, larger than every seeded last-two-digit swap. The redesign replaces the single loose band with **tiered comparison**: Tier 1 (exact-expectation, Rs. 2, no relative term) where the two sides are the same number recomputed — formula chains, totals vs sums, a RECAP line vs the abstract total it books; Tier 2 (rounding-chain) where one side is derived through a percentage or a printed restatement, using the documented absolute allowance already present at the call site (Rs. 100–Rs. 1,000) — which now actually binds, because the relative term no longer widens it (the GST allowance documented as Rs. 1,000 was effectively about Rs. 75,000 at sample scale). A **digit-relation** classifier (adjacent transposition, single-digit substitution at the Rs. 100 place or higher, digit permutation — computed on paise digit strings) only ever *annotates* a mismatch the tier band has already rejected; it can never turn a passing comparison into a finding. One comparison was deliberately left loose: deep-sweep C1 (Main Report Table 10-1 printed values vs RECAP), because print rounding is a genuine rounding chain. The suite is now **174 tests, all passing** (149 pre-existing + 25 new tolerance-tier tests; no existing test was adjusted).
+
+**The honest confound.** The redesign works where the comparison actually runs — all three newly caught defects (SD-04, SD-05, SD-22) are exactly Tier-1 sites it tightened, two carrying the new transposition annotation. But the design prediction of 8/10 money-swap catches did **not** materialise, and the reason is not tolerance: injecting a defect forces a LibreOffice recalculation of the workbook copies, and that recalculation destroys the comparison's other side — the abstract-side stated totals or rate cells the checks need become unparseable (`None` / `#NAME?` / `#VALUE!`) in the control copy as well as the seeded copy — for SD-01, SD-02, SD-06, SD-27 and SD-28. SD-03 fails for a different, pre-existing reason: its abstract total does not parse even on the original files (a parse-mapping gap). On the original files those same totals parse fine, so this is a test-harness confound of the family the review pass documented — but the seeded test as executed cannot credit those catches, and this report does not. Crediting them would need an injection route that preserves Excel-calculated cached values. Structural limits also remain, stated plainly: the hard-coded-constant pattern (the F-062 class) is caught by the deep-check forensic pass and the `formula_patterns` module rather than the seeded pipeline run; three alignment defects remain untestable because the recalculation itself alters the alignment sheet in both test runs; and single-source defects (both sides of the comparison move together) are invisible to any tolerance.
+
+**Real-data regression (final pass).** The v6 pipeline was also run on the untouched original package: its output is **finding-for-finding identical** to the review pass pipeline run — same 74 pipeline findings, same severities, descriptions, evidence and actions (programmatic comparison, zero differences). The tighter tolerance therefore produced **no new finding, no vanished finding and no false positive on real data**; every difference between raw pipeline output and this curated report is pre-existing curation (grouping, merging, the B1 downgrade, text edits), the deep-check-only checks, or the three long-withdrawn structure-inventory non-errors (§8) — all reconciled item by item in the final pass regression record.
+
+The originals were verified untouched (SHA-256 snapshot before and after, identical). The full methodology and per-defect tables are in the validation records (the validation records in the project archive).
+
+### 3.6 Severity rubric (the review pass)
+
+Severities are assigned under a written rubric, applied uniformly: **Critical** — a defect that, on the evidence in the package, invalidates a sanction-level figure or a safety-relevant design input *and* whose correct value cannot be determined from the package; **Major** — a material inconsistency in a sanction-relevant figure, a design input, or a contractual reference, where the package itself contains the conflicting values; **Minor** — a local error or mismatch that does not propagate beyond its own table or sheet; **Advisory** — a verification prompt: the check records a limitation, an absence, or a point the officer should confirm, without asserting an error.
+
+**Why there are no Critical findings, and why F-062 is Major rather than Critical.** F-062 (the hard-coded Rs. 50 crore Utility Shifting provision against the UTILITY sheet's Rs. 10 crore) is the largest single exposure in the package, but the package does not establish which figure is right — the UTILITY sheet does not state its GST basis and no utility plan is in the package (F-005) — so the direction of the correction is indeterminate, and the rubric reserves Critical for defects whose correct value is determinable and contradicted. F-062 is therefore Major with an indeterminate direction, and it is the first item the officer should put to the consultant. The rubric was also applied retrospectively in the review pass: it moved v4.1 F-009 to Advisory (label-only, §1) and v4.1 F-086 to Minor (a single stale restatement line subsumed by F-035's root cause).
+
+<a id="s4"></a>
+
+## 4. Coverage — what was actually examined
+
+Coverage is reported so that a clear result is never confused with an unexamined one.
+
+| Measure | v3 | v4 (the deep-check pass) |
+|---|---|---|
+| PDF pages text-extracted | 523 / 650 = 80.5% | **650 / 650 = 100%** |
+| Plan & Profile pages read | 7 / 83 (8.4%) | **83 / 83 (100%)** |
+| Road Furniture pages read | 7 / 58 (12.1%) | **58 / 58 (100%)** |
+| Workbook sheets loaded | 84 / 84 (100%) | 84 / 84 (100%) |
+| Cost Estimate workbook cells scanned | — | **154,858** |
+| Workbook formulas recalculated (LibreOffice) | — | **84,287 — zero stale cached values** |
+| Horizontal alignment elements recomputed | — | **343 of 343** |
+| Vertical curves recomputed | — | **130 of 130** |
+| Superelevation groups checked | — | **100 of 100** |
+| RECAP lines traced | — | **17 × 2 (HAM + EPC)** |
+| KMZ coordinate blocks parsed | 10,317 / 10,317 (100%) | unchanged |
+| Pipeline items examined | 3,709 | 3,709 |
+| PPTX slides text-checked by the pipeline | 0 / 39 (inventoried only) | 0 / 39 by pipeline — examined separately in the extended pass (findings F-056 to F-058) |
+
+Per-document coverage (from the deep-check pass coverage audit):
+
+| # | Document | Extent | Text read | Notes |
+|---:|---|---|---|---|
+| 1 | Main Report (Draft DPR)-R1.pdf | 77 pp | 77/77 (100%) | Targeted tables parsed (cost Tables 10-1/14-1, Tables 6-2/6-6/6-8, AADT, salient features) |
+| 2 | Traffic Survey Report.pdf | 158 pp | 158/158 (100%) | Targeted tables parsed (station summary, AADT/PCU, survey windows) |
+| 3 | Pavement Design Report.pdf | 133 pp | 133/133 (100%) | Targeted tables parsed (Tables 2-1, 6-2, crust/CBR statements) |
+| 4 | Schedule A (NH-753B).pdf | 19 pp | 19/19 (100%) | Structure summary table (p.10) parsed; other tables text-only |
+| 5 | Schedule B (NH-753B).pdf | 61 pp | 61/61 (100%) | Structure lists and slip-road table (p.8) parsed |
+| 6 | Schedule C (NH-753B).pdf | 24 pp | 24/24 (100%) | 28 ruled tables present (the extended pass census); tree-plantation table and facility lists parsed |
+| 7 | Schedule D (NH-753B).pdf | 12 pp | 12/12 (100%) | Text fully read; no table check (finding F-047 came from this text) |
+| 8 | TCS Schedule NH-753B (02-09-2026).pdf | 5 pp | 5/5 (100%) | TCS schedule table fully parsed (126 segments) |
+| 9 | TCS drawings -02-09-2026.pdf | 20 pp | 20/20 (100%) | Type drawings read as text/title blocks; geometry not machine-checked |
+| 10 | Cost Estimate - Road works (R4).xlsx | 74 sheets | 74/74 loaded | Value + formula views; 154,858 cells scanned in the deep-check pass; not every cell is check-covered by design |
+| 11 | Curve Reports NH-753B.xlsx | 10 sheets | 10/10 loaded | HCR/VCR/K-values/e% exercised; all 343 HCR segment rows cross-read against drawing HIP blocks |
+| 12 | NH-753B Alignment R11.kmz | 10,317 coord. blocks | 100% parsed | 28,122 points |
+| 13 | Plan & Profile.pdf | 83 pp, 373 MB | 83/83 (100%) | 0 ruled tables on any page; all schedules are unruled text blocks (HIP blocks, structure details, profile bands) — 380,372 characters extracted |
+| 14 | Netrang Road Furniture Drawing.pdf | 58 pp, 294 MB | 58/58 (100%) | 0 ruled tables on any page; toll boards are unruled text blocks — 136,719 characters extracted |
+| 15 | PATSC PPT (NH-753B) (R02).pptx | 39 slides | Inventoried | Not text-checked by the pipeline; examined separately in the extended pass (F-056 to F-058) |
+
+Both giant drawing sets run continuously from Ch. 116+670 to Ch. 172+900 with **no chainage gap**. No page in either file is image-only or blank — every one of the 141 pages returned a text layer.
+
+
+**Drawing-side structure reconciliation (the final pass — the review pass limitation is closed).** Schedule B's structure lists were machine-extracted in full (box culverts 92, pipe culverts 22, VUP 7, LVUP 12, PUP 12, FOB 2, flyovers 2 — agreeing with the deep-check pass's parse on every class). The review pass could not prove a drawing-side total from the text layer, because the Plan & Profile structure-detail tables are rotated strips whose columns the text layer interleaves. The final pass rasterised those strips and OCR-read them, with an independent spatial text-layer pass over the same strip geometry as cross-check: **249 unique typed structures** were inventoried in the drawing tables (164 proposed, 76 existing, 9 section-unread), 237 validated structure blocks across 74 of the 83 sheets. Reconciliation: **180 of 181 Schedule B entries are located in the drawings** — and the headline classes are complete, **149 of 149** (box culverts 92/92, pipe culverts 22/22, VUP 7/7, LVUP 12/12, PUP 12/12, FOB 2/2, flyovers 2/2, major bridges 5/5, canal syphons 2/2; minor bridges 24/25). Every located entry agrees on chainage (±10 m) and class. All seven apparent drawing-only discrepancies produced along the way were disproved on double verification (six were OCR digit misreads, settled against the text layer and, in one case, a 600-dpi glyph inspection; the seventh is recorded below as an observation, not a finding). The single unlocated Schedule B entry — minor bridge 135+100, on a sheet whose structure table is tilted a few degrees — is an extraction limitation, not evidence of a drawing omission. One observation is recorded without a finding: an existing retained major bridge drawn at Ch. 162+850 (p.48) has no exact-chainage counterpart in Schedule A's text layer (nearest A chainage 162+840, Δ10 m — 'same bridge, differently stated' is plausible and 'omission' is unprovable from a text scrape).
+
+<a id="s5"></a>
+
+## 5. Check coverage
+
+| Check | Items examined (pipeline) | Findings (v6) |
+|---|---:|---:|
+| completeness | 14 | 5 |
+| tcs-schedule | 271 | 1 |
+| boq-drawing-reconciliation | 77 | 1 |
+| estimate-arithmetic | 141 | 0 |
+| recap-consistency | 44 | 5 |
+| workbook-hygiene | 1549 | 18 |
+| alignment-validation | 816 | 1 |
+| structure-inventory | 5 | 0 |
+| headline-cross-check | 3 | 0 |
+| headline-parameter-sweep | 28 | 3 |
+| signature-seal-detection | 11 | 1 |
+| deep-sweep | 687 | 12 |
+| text-consistency | 63 | 15 |
+| drawings-coverage | deep-check pass — see §4 | 2 |
+| workbook-forensics | deep-check pass — see §4 | 10 |
+| structures-deep-check | deep-check pass — see §4 | 5 |
+| traffic-pavement-recomputation | deep-check pass — see §4 | 7 |
+| alignment-recomputation | deep-check pass — see §4 | 3 |
+| financial-recomputation | deep-check pass — see §4 | 6 |
+| quantity-recompute | deep-check pass (the final pass C2) — see §4/§6 | 4 |
+| **Total** | **3,709** | **99** |
+
+<a id="s6"></a>
+
+## 6. Verified consistent — what was checked and agreed
+
+A tool that only shouts is not trustworthy, so agreements are recorded with the same care as findings:
+
+- **TCS type lengths: 20/20 agree** between the issued TCS Schedule PDF and the estimate workbook's 'Lane Configuration' sheet — the full 56,230 m.
+- **Pavement layer thicknesses: 4/4 agree** between the TCS drawing set and the workbook.
+- **Main Report Table 14-1: 3/3 cost figures agree** with RECAP (HAM), including the printed Total Project Cost of Rs. 1,252.58 crore (which is why Table 10-1's disagreement, F-035, is a Table 10-1 problem, not a RECAP problem).
+- **HIP radii: 98/98 agree exactly** between the drawing HIP blocks and the Curve Reports workbook.
+- **Crust compositions agree** — main carriageway (BC 40 / DBM 50 / WMM 250 / GSB 200 mm) and service road (BC 30 / DBM 50 / WMM 180 / GSB 200 mm) — between the Pavement Design Report and Main Report Table 6-6; **design CBR 10% agrees** across the Main Report, the Pavement Design Report and the TCS drawing set.
+- **Traffic station figures agree** between the Traffic Survey Report summary and the Main Report AADT table at both stations (TVC-1: ADT 9,360, PCU 6,820; TVC-2: ADT 13,794, PCU 18,110).
+- **Estimate arithmetic:** the 141 pipeline-verified estimate items recompute without mismatch, and the LibreOffice recalculation of 84,287 workbook formulas found **zero stale cached values**.
+- **Schedules A and B each reconcile internally and exactly** on structure counts — Schedule A as the existing inventory, Schedule B as the proposed works (see the withdrawals in §8).
+- **Stated, but not reproducible:** the design traffic of 75 MSA is *stated consistently* in the Main Report and the Pavement Design Report — the documents agree with each other — but it cannot be reproduced from the project's own projection inputs (F-075). Agreement between documents and correctness of derivation are reported as separate things.
+
+**Alignment compliance pass-counts (the review pass, from the recomputation record).** The alignment work checked far more than it flagged; the pass side of the ledger is:
+
+| # | Check | Checked | Passed | Failed | Carried by |
+|---|---|---|---|---|---|
+| 1 | Horizontal elements recomputed (lines, simple curves, spiral-curve-spiral groups) | 343 / 343 | 343 | 0 | no finding — verified consistent |
+| 2 | Line lengths: coordinate distance vs stated length | 101 | 101 | 0 | no finding — verified consistent |
+| 3 | Simple-curve geometry (radius from centre coords, Δ, arc, chord, tangent, external distance, mid-ordinate, PI station) | 29 | 29 | 0 | no finding — verified consistent |
+| 4 | SCS groups: spiral angle Ls/(2R), clothoid A = √(R·Ls), circular arc/chord, group deflection vs bearing change, PI included angle | 71 groups (213 sub-entities) | 71 | 0 | no finding — verified consistent |
+| 5 | Spiral length vs the sheet's own Minimum Spiral Length | 142 | 142 | 0 | no finding — verified consistent |
+| 6 | Radius vs the sheet's own Minimum Radius for the curve's design speed/table | 100 curve groups | 100 | 0 below minimum | no finding — verified consistent |
+| 7 | Chainage joints: each element's end station = next element's start station | 342 | 342 | 0 | no finding — verified consistent (342/342 exact) |
+| 8 | Bearing continuity at joints | 342 | 342 | 0 | no finding — verified consistent |
+| 9 | Alignment extent: tabled end station vs design end Ch. 172+900 | 1 | 0 | 1 (ends at 172+898.01, 1.99 m short; tabled length 56,228.01 m) | **F-084** (v4.1) |
+| 10 | Vertical: A = \|grade out − grade in\| at each PVI curve | 130 | 130 | 0 | no finding — verified consistent |
+| 11 | Grades re-derived from PVI station/elevation geometry (131 segments, both directions) | 131 | 131 | 0 | no finding — verified consistent |
+| 12 | K = L / (100·A) | 130 | 130 within tolerance (PVI 124's apparent miss is fully inside the 5-dp rounding band of A — not a failure) | 0 | no finding — verified consistent |
+| 13 | Vertical-curve type (crest/sag) vs grade signs; VCR DATA "Curve Radius" = 100·K | 130 | 130 | 0 | no finding — verified consistent |
+| 14 | Cross-sheet agreement VCR ↔ VCR DATA ↔ Profile Check (station, elevation, grades, A, L, K) | 132 PVIs | 132 | 0 | no finding — verified consistent |
+| 15 | Design speed per PVI: VCR/VCR DATA vs Profile Check | 132 PVIs | 103 | **29 disagree** | **F-083** (v4.1, Major) |
+| 16 | K vs the workbook's own 'K Values' table (crest ISD / sag HSD) at each PVI's VCR-stated speed | 130 | 130 | 0 | no finding — verified consistent (external-threshold K questions sit in grouped F-030; the threshold conflict itself is fix-list B2) |
+| 17 | Vertical-curve overlap (consecutive PVI spacing vs (L₁+L₂)/2); all PVC/PVT inside project limits | 130 | 130 | 0 | no finding — verified consistent |
+| 18 | Superelevation vs TCS/SP:84 pattern — e = min(7%, V²/225R) for R ≤ 360 m; e = min(5%, V²/225R) for R ≥ 400 m; blanks only where formula ≤ 2.5% (camber governs) | 100 curve groups | 100 | 0 | no finding — verified consistent |
+| 19 | Extra widening vs the workbook 'Widening' sheet bands (stated 1.2 m on 17 curves, R 230–260 m; none required for R > 300 m) | 100 curve groups | 100 | 0 | no finding — verified consistent |
+| 20 | TCS applicability: every curve group falls inside an issued TCS Schedule segment (126 segments, 56,230 m) | 100 curve groups | 100 | 0 | no finding — verified consistent |
+| 21 | 'e%' sheet per-curve TCS lookup vs issued TCS Schedule | 71 lookups (49 resolved, 22 #N/A — the #N/A cells are in v4.1 workbook-hygiene coverage) | 13 of 49 resolved match a type present in the curve's extent | **36 of 49 resolved disagree** | **F-085** (v4.1) |
+| 22 | 'HCR' vs 'HCR Data' sheets (stations, length, radius, Δ for all elements) | 343 | 343 identical | 0 | no finding — verified consistent |
+**Measurement recompute (the review pass).** Every layer block in the main-carriageway measurement sheets recomputes exactly to the abstracts (GSB / WMM / DBM / BC within 0.01 cum), and implied layer areas match the primer/tack areas to 0.01 sqm. One genuine shortfall did emerge and is reported as a finding: the TCS Schedule assigns 56,230 m of main carriageway but the measurement sheets total 54,187.45 m — 2,042.55 m (3.63%) unmeasured.
+
+**Economics cross-checks (the review pass).** Cost per kilometre is not stated in the Main Report; recomputed, it is Rs. 22.28 crore/km on Table 10-1's TPC (Rs. 22.27 crore/km on RECAP's). Every centage percentage on the Main Report's cost page recomputes exactly except the Financing/IDC family already reported (F-036/F-088) and the label question settled at F-009. The stated EIRR of 11.55% appears consistently in both places it is printed, but the Main Report tabulates no cash-flow stream, so it cannot be recomputed from the package; FIRR is not stated at all.
+
+<a id="s7"></a>
+
+**Quantity recompute — theoretical volumes and service road (the final pass, C2 remainder).** The two parts the review pass left undone are now computed. Schedule-only theoretical volumes (TCS Schedule length × Lane Configuration width × design thickness) reproduce the main-carriageway abstracts **exactly at the net (structure-excluded) length** for WMM, DBM, BC, primer coat and item-13 tack coat (0.00%), and reconcile for geogrid, subgrade and clearing once each block's own documented components are added: **11 of 13 MCW components reconcile** on their documented basis — the two exceptions are findings F-096 (rigid GSB double-count) and F-098 (item-11 tack coat on the full length). The full-length theoretical also quantifies the F-091 length gap layer by layer (the per-layer figures are appended to F-091's evidence). On the service road, the theoretical volumes reconcile **exactly for both rigid layers** (DLC and PQC, after three documented basis adjustments), and **12 of 15 Mes→abstract items reconcile exactly** — the three failures are the U-Turn exclusions of F-097; the geotextile zero-carry is the pre-existing F-044 and the unreconcilable SR(Wid) block is the pre-existing F-018. Two basis observations are recorded without findings: TCS-13B is measured at 1,120 m in every SR block — neither its schedule length (1,180 m) nor its net length (1,086 m), source unstated (≈Rs. 3–4 lakh across layers); and TCS-8C's second side is patched back only in items 12–15.
+
+**Drawing-side structures (the final pass, C1).** The drawing inventory (249 structures) reconciles with Schedule B at **180/181 entries and 149/149 headline classes** (§4) — the drawings and the schedule agree; the review pass statement that a drawing-side total was 'not provable' is withdrawn.
+
+<a id="s7"></a>
+
+## 7. Findings
+
+_Evidence cards, grouped by severity. Within each severity, findings are in ID order. Clause references are given only where the verified clause map provides one (§3.2). Formula text is shown in code style so that cell references render exactly as written in the workbook._
+
+### 7.1 Critical (0)
+
+### 7.2 Major (15)
+
+#### <a id="f-007"></a>F-007 — Sub-estimate numbering collision — RECAP books 'breast wall' at No. 12, its abstract declares No. 11 — RECAP (HAM)
+
+- **Severity:** Major · **Check:** recap-consistency · **Root cause:** RC-01 Sub-estimate numbering collision
+- **Finding:** This is a sub-estimate numbering collision, not a missing amount. RECAP (HAM) carries Rs. 1,27,23,848.00 for Sub Estimate No. 12 ('breast wall'), and that amount equals, to the rupee, the total of abstract sheet 'ABS Breast Wall' (Sub Estimate No. 11 : Breast Wall) — but that sheet declares itself Sub Estimate No. 11, not 12. The abstract that does declare No. 12, 'ABS Retaining' (Sub Estimate No. 12 : Retaining Wall, total Rs. 58,20,86,314.70), is booked nowhere in the RECAP. No. 11 is itself declared by two abstracts ('ABS Breast Wall' and 'ABS Toe Wall'). Every rupee is present; the numbers attached to the abstracts and the RECAP disagree, so the 'Sub Estimate No. 12 : Retaining Wall' estimate cannot be traced into the project cost through the RECAP.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (HAM)', row 15: Sub Estimate No. 12 : Breast wall [recap_amount: 12723848.0]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Breast Wall', cell A3 (sub-estimate declaration); abstract total at row 11: Sub Estimate No. 11 : Breast Wall [abstract_total: 12723847.829599999; declared_sub_no: 11]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Retaining', cell A3 (sub-estimate declaration); abstract total at row 21: Sub Estimate No. 12 : Retaining Wall [abstract_total: 582086314.7; declared_sub_no: 12]
+- **Rule / logic:** BOQ-estimate consistency (proposal Check 4).
+- **Impact:** Rs. 0 — none (confidence: High)
+- **Suggested action:** Resolve the numbering collision: renumber 'ABS Breast Wall' to No. 12 (the number the RECAP books its total under) and give 'ABS Retaining' its own sub-estimate number with a RECAP line, so every abstract's declared number matches the RECAP.
+
+#### <a id="f-010"></a>F-010 — Sub-estimate numbering collision — RECAP books 'breast wall' at No. 12, its abstract declares No. 11 — RECAP (EPC)
+
+- **Severity:** Major · **Check:** recap-consistency · **Root cause:** RC-01 Sub-estimate numbering collision
+- **Finding:** This is a sub-estimate numbering collision, not a missing amount. RECAP (EPC) carries Rs. 1,27,23,848.00 for Sub Estimate No. 12 ('breast wall'), and that amount equals, to the rupee, the total of abstract sheet 'ABS Breast Wall' (Sub Estimate No. 11 : Breast Wall) — but that sheet declares itself Sub Estimate No. 11, not 12. The abstract that does declare No. 12, 'ABS Retaining' (Sub Estimate No. 12 : Retaining Wall, total Rs. 58,20,86,314.70), is booked nowhere in the RECAP. No. 11 is itself declared by two abstracts ('ABS Breast Wall' and 'ABS Toe Wall'). Every rupee is present; the numbers attached to the abstracts and the RECAP disagree, so the 'Sub Estimate No. 12 : Retaining Wall' estimate cannot be traced into the project cost through the RECAP.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (EPC)', row 15: Sub Estimate No. 12 : Breast wall [recap_amount: 12723848.0]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Breast Wall', cell A3 (sub-estimate declaration); abstract total at row 11: Sub Estimate No. 11 : Breast Wall [abstract_total: 12723847.829599999; declared_sub_no: 11]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Retaining', cell A3 (sub-estimate declaration); abstract total at row 21: Sub Estimate No. 12 : Retaining Wall [abstract_total: 582086314.7; declared_sub_no: 12]
+- **Rule / logic:** BOQ-estimate consistency (proposal Check 4).
+- **Impact:** Rs. 0 — none (confidence: High)
+- **Suggested action:** Resolve the numbering collision: renumber 'ABS Breast Wall' to No. 12 (the number the RECAP books its total under) and give 'ABS Retaining' its own sub-estimate number with a RECAP line, so every abstract's declared number matches the RECAP.
+
+#### <a id="f-023"></a>F-023 — Sub-estimate numbering collision — two abstract sheets declare Sub Estimate No. 11
+
+- **Severity:** Major · **Check:** workbook-hygiene · **Root cause:** RC-01 Sub-estimate numbering collision
+- **Finding:** Sheets ABS Toe Wall, ABS Breast Wall both declare Sub Estimate No. 11 with different totals: ABS Toe Wall (Sub Estimate No. 11 : Toe Wall) = Rs. 11,02,42,996.99; ABS Breast Wall (Sub Estimate No. 11 : Breast Wall) = Rs. 1,27,23,847.83. This is a numbering collision, not a stale sheet: 'ABS Breast Wall' is a live abstract whose total (Rs. 1,27,23,847.83) is exactly the amount RECAP (HAM) books under Sub Estimate No. 12 ('Sub Estimate No. 12 : Breast wall'). Meanwhile the abstract that declares No. 12, 'ABS Retaining' (Sub Estimate No. 12 : Retaining Wall, Rs. 58,20,86,314.70), is booked nowhere in the RECAP. No. 11 therefore has two abstracts, while the No. 12 abstract cannot be traced into the RECAP under its own number.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Toe Wall', cell A3 (sub-estimate declaration); total at row 11: Sub Estimate No. 11 : Toe Wall [stated_total: 110242996.9865]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Breast Wall', cell A3 (sub-estimate declaration); total at row 11: Sub Estimate No. 11 : Breast Wall [stated_total: 12723847.829599999]
+- **Rule / logic:** Duplicate / double-count detection (proposal Check 12).
+- **Impact:** Rs. 0 — none (confidence: High)
+- **Suggested action:** Resolve the numbering collision: renumber 'ABS Breast Wall' to No. 12 (the number the RECAP books it under) and give the abstract that declares No. 12 its own sub-estimate number with a RECAP line, so each number has exactly one abstract.
+
+#### <a id="f-035"></a>F-035 — Main Report Table 10-1 restates the project-cost build-up on a different base than RECAP (HAM); Total Project Cost differs by Rs. 10,21,992.36
+
+- **Severity:** Major · **Check:** deep-sweep · **Root cause:** RC-03 Table 10-1 restated on a stale base
+- **Finding:** The Main Report's Chapter 10 cost summary (Table 10-1) prints the same labelled build-up as the estimate workbook's RECAP (HAM), but every compared line differs: (A) Total Civil Cost incl. cess & utility: Main Report Rs. 8,40,42,67,873.00 vs RECAP Rs. 8,40,35,32,682.16; GST @ 18%: Main Report Rs. 1,51,27,68,217.00 vs RECAP Rs. 1,51,26,35,882.79; (B) Civil Construction Cost with GST: Main Report Rs. 9,91,70,36,090.00 vs RECAP Rs. 9,91,61,68,564.95; (C) Total Estimated Project Cost: Main Report Rs. 10,64,43,41,823.00 vs RECAP Rs. 10,64,34,07,686.77; (D) Total Centages: Main Report Rs. 83,62,24,653.00 vs RECAP Rs. 83,61,51,501.88; (E) Pre-construction cost: Main Report Rs. 1,04,62,65,888.00 vs RECAP Rs. 1,04,62,51,184.00; Total Project Cost: Main Report Rs. 12,52,68,32,365.00 vs RECAP Rs. 12,52,58,10,372.64. Table 10-1 is internally consistent on its own base, so an alternate/stale base has been carried into the printed DPR; the Main Report's own Table 14-1 agrees with RECAP, so the Main Report states two different Total Project Costs in Chapters 10 and 14.
+- **Evidence:**
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 52, Table 10-1: cost build-up as printed in the Main Report [(A) Total Civil Cost incl. cess & utility: 8404267873.0; GST @ 18%: 1512768217.0; (B) Civil Construction Cost with GST: 9917036090.0; (C) Total Estimated Project Cost: 10644341823.0; (D) Total Centages: 836224653.0; (E) Pre-construction cost: 1046265888.0; Total Project Cost: 12526832365.0]
+  - Cost Estimate workbook — sheet 'RECAP (HAM)': same labelled build-up in the workbook [(A) Total Civil Cost incl. cess & utility: 8403532682.163151; GST @ 18%: 1512635882.7893672; (B) Civil Construction Cost with GST: 9916168564.952518; (C) Total Estimated Project Cost: 10643407686.767256; (D) Total Centages: 836151501.8752335; (E) Pre-construction cost: 1046251184.0; Total Project Cost: 12525810372.642488]
+- **Rule / logic:** PDF cost-table recomputation.
+- **Impact:** Rs. 10,21,992.36 — printed Table 10-1 TPC too high (confidence: High)
+- **Suggested action:** Re-issue Table 10-1 from the current RECAP (HAM) figures so Chapters 10 and 14 and the workbook state one Total Project Cost.
+
+#### <a id="f-036"></a>F-036 — RECAP (HAM) Financing Cost and IDC are computed on Total Civil Cost, not on the labelled Debt = 70% of (A); combined understatement Rs. 4,09,27,800.66
+
+- **Severity:** Major · **Check:** deep-sweep · **Root cause:** RC-02 Financing/IDC computed on the wrong base
+- **Finding:** Two RECAP (HAM) lines are labelled as charged on Debt = 70% of (A), but their saved formulas take the base from cell C21 (Total Civil Cost:), not from the (A) row (C29). 'Financing Cost @ 1.5% on Debt (70% of (A))': stated Rs. 8,29,58,357.05, on the labelled base (70% of (A)) Rs. 8,82,37,093.16; 'Interest during Construction @ 10.13% p.a. on Debt': stated Rs. 56,02,45,437.94, on the labelled base (70% of (A)) Rs. 59,58,94,502.49. The understated lines flow into (C) Total Estimated Project Cost.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'RECAP (HAM)', 'on Debt' formula rows: Financing Cost @ 1.5% on Debt (70% of (A)) — formula `=+C21*70`%\*1.5%; Interest during Construction @ 10.13% p.a. on Debt — formula `=+C21*70`%\*(10.13%\*1) [stated: Financing Cost @ 1.5% on Debt (70% of (A)): 82958357.04984178; Interest during Construction @ 10.13% p.a. on Debt: 560245437.9432648; on_labelled_base: Financing Cost @ 1.5% on Debt (70% of (A)): 88237093.16; Interest during Construction @ 10.13% p.a. on Debt: 595894502.49; formula_base_cell: C21; a_total: 8403532682.163151]
+- **Rule / logic:** RECAP percentage build-up.
+- **Impact:** Rs. 4,09,27,800.66 — printed TPC too low (confidence: High)
+- **Suggested action:** Correct the debt base to 70% of (A) in the Financing Cost and IDC rows (or relabel the lines to the base actually intended) and restate (C) and the Total Project Cost.
+
+#### <a id="f-037"></a>F-037 — Workbook 'Summary Str.' summary contradicts the workbook's own structure costing sheets on every structure count
+
+- **Severity:** Major · **Check:** deep-sweep · **Root cause:** RC-09 Workbook structure summary contradicts costing sheets
+- **Finding:** The 'Summary Str.' summary block disagrees with the structure costing sheets in the same workbook on every compared count: box culvert: 'Summary Str.' says 28, costing sheets count 95 ('Culvert'); pipe culvert: 'Summary Str.' says 55, costing sheets count 22 ('Culvert'); minor bridge: 'Summary Str.' says 11, costing sheets count 26 ('Bridge'); major bridge: 'Summary Str.' says 2, costing sheets count 5 ('Bridge'), 5 ('Major Bridge'). The costing sheets are the ones that tie to the RECAP money (the 'Culvert' amounts sum to the RECAP Sub Estimate No. 10 total and the 'Bridge' subtotals to 9A/9B), while 'Summary Str.' uses a different sub-estimate numbering, cites a '(R5)' chainage header inside the R4 workbook and carries an all-zero cost column — a stale summary block.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'Summary Str.', summary block: summary counts [box culvert: 28; pipe culvert: 55; minor bridge: 11; major bridge: 2]
+  - Cost Estimate workbook — sheet 'Culvert': box culvert rows counted by serial [count: 95]
+  - Cost Estimate workbook — sheet 'Culvert': pipe culvert rows counted by serial [count: 22]
+  - Cost Estimate workbook — sheet 'Bridge': minor bridge rows counted by serial [count: 26]
+  - Cost Estimate workbook — sheet 'Bridge': major bridge rows counted by serial [count: 5]
+  - Cost Estimate workbook — sheet 'Major Bridge': major bridge rows counted by serial [count: 5]
+- **Rule / logic:** Workbook structure-count reconciliation.
+- **Suggested action:** Replace or delete the stale 'Summary Str.' summary block and align its sub-estimate numbering with the RECAP.
+
+#### <a id="f-047"></a>F-047 — Schedule D designates two different IRC manuals as 'the Manual' (SP:73-2018 and SP:84-2019)
+
+- **Severity:** Major · **Check:** text-consistency · **Root cause:** RC-11 Schedule D designates two manuals as 'the Manual'
+- **Finding:** Schedule D states that IRC SP:73-2018 (p.1); IRC SP:84-2019 (p.2) is each 'referred to as the Manual' — the Two Laning manual (SP:73) in the definitions for the existing road and the Four Laning manual (SP:84) a page later. Every later clause that invokes 'the Manual' is ambiguous for this 2-lane-to-4-lane project.
+- **Evidence:**
+  - Schedule D (NH-753B).pdf — page 1: IRC SP:73-2018 'referred to as the Manual' [manual: SP:73-2018]
+  - Schedule D (NH-753B).pdf — page 2: IRC SP:84-2019 'referred to as the Manual' [manual: SP:84-2019]
+- **Rule / logic:** Defined-term consistency.
+- **Suggested action:** Designate one manual as 'the Manual' (SP:84 for the four-laning scope) and cite the other by its number wherever it is meant.
+
+#### <a id="f-062"></a>F-062 — RECAP books Utility Shifting from a hard-coded Rs. 50 crore inside the formula (`=Rs.` 50,00,00,000/1.18), while the workbook's own UTILITY sheet totals Rs. 10 crore — a Rs. 32.37 crore gap on the (A) base
+
+- **Severity:** Major · **Check:** workbook-forensics · **Root cause:** RC-04 Utility shifting booked from a hard-coded provision
+- **Finding:** Sheet 'RECAP (HAM) / RECAP (EPC) / UTILITY', cells ['RECAP (HAM)!C28', 'RECAP (EPC)!C28', 'UTILITY!F76', 'UTILITY!F77', 'UTILITY!F25']. Formula: `=500000000/1.18.` Cached value: 42,37,28,813.55932206; recomputed: 42,37,28,813.55932206. RECAP (HAM)!C28 and RECAP (EPC)!C28 are both the literal formula `=500000000/1.18` (cached Rs. 42,37,28,813.56 excl. GST), feeding (A) at C29 in both RECAPs and therefore GST, centages and Total Project Cost. The workbook's own UTILITY sheet computes F76 `=ROUNDUP((F74+F68+F58+F50+F25)`,0.1) cached 99,999,996 (components: F25 `=SUM(F6:F24)` = 99,999,996; F50/F58/F68/F74 = 0) and F77 'Say' `=CEILING(F76`,10) cached 100,000,000 (Rs. 10 crore). A full-workbook reference search found NO formula referencing any UTILITY total (only IMS!A1 `=+UTILITY`!A1, a title copy). Gap: booked excl-GST Rs. 42.37 cr vs the sheet's own Rs. 10.00 cr total = Rs. 32.37 cr if the UTILITY total is excl-GST (its GST treatment is not stated on the sheet). Side observation: the single non-zero UTILITY group total F25 is Rs. 99,999,996 — four rupees under Rs. 10 crore. Related: [F-005](#f-005) - no utility-shifting plan was found in the sample package, so there is no document in the submission against which either the hard-coded Rs. 50 crore provision or the UTILITY sheet's Rs. 10 crore total can be verified.
+- **Evidence:**
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  - !
+  - C
+  - 2
+  - 8
+  -  
+  - a
+  - n
+  - d
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  - !
+  - C
+  - 2
+  - 8
+  - :
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - R
+  - s
+  - .
+  -  
+  - 5
+  - 0
+  - ,
+  - 0
+  - 0
+  - ,
+  - 0
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - /
+  - 1
+  - .
+  - 1
+  - 8
+  - ,
+  -  
+  - c
+  - a
+  - c
+  - h
+  - e
+  - d
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 4
+  - 2
+  - ,
+  - 3
+  - 7
+  - ,
+  - 2
+  - 8
+  - ,
+  - 8
+  - 1
+  - 3
+  - .
+  - 5
+  - 6
+  - .
+  -  
+  - U
+  - T
+  - I
+  - L
+  - I
+  - T
+  - Y
+  - !
+  - F
+  - 2
+  - 5
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - F
+  - 6
+  - :
+  - F
+  - 2
+  - 4
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 9
+  - ,
+  - 9
+  - 9
+  - ,
+  - 9
+  - 9
+  - ,
+  - 9
+  - 9
+  - 6
+  - ;
+  -  
+  - U
+  - T
+  - I
+  - L
+  - I
+  - T
+  - Y
+  - !
+  - F
+  - 7
+  - 6
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 9
+  - ,
+  - 9
+  - 9
+  - ,
+  - 9
+  - 9
+  - ,
+  - 9
+  - 9
+  - 6
+  - ;
+  -  
+  - U
+  - T
+  - I
+  - L
+  - I
+  - T
+  - Y
+  - !
+  - F
+  - 7
+  - 7
+  -  
+  - (
+  - '
+  - S
+  - a
+  - y
+  - '
+  - )
+  -  
+  - =
+  - C
+  - E
+  - I
+  - L
+  - I
+  - N
+  - G
+  - (
+  - F
+  - 7
+  - 6
+  - ,
+  - 1
+  - 0
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - 0
+  - ,
+  - 0
+  - 0
+  - ,
+  - 0
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - .
+  -  
+  - W
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  -  
+  - r
+  - e
+  - f
+  - e
+  - r
+  - e
+  - n
+  - c
+  - e
+  -  
+  - s
+  - e
+  - a
+  - r
+  - c
+  - h
+  - :
+  -  
+  - n
+  - o
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - r
+  - e
+  - f
+  - e
+  - r
+  - e
+  - n
+  - c
+  - e
+  - s
+  -  
+  - a
+  - n
+  - y
+  -  
+  - U
+  - T
+  - I
+  - L
+  - I
+  - T
+  - Y
+  -  
+  - t
+  - o
+  - t
+  - a
+  - l
+  - ;
+  -  
+  - o
+  - n
+  - l
+  - y
+  -  
+  - I
+  - M
+  - S
+  - !
+  - A
+  - 1
+  -  
+  - =
+  - +
+  - U
+  - T
+  - I
+  - L
+  - I
+  - T
+  - Y
+  - !
+  - A
+  - 1
+  -  
+  - (
+  - t
+  - i
+  - t
+  - l
+  - e
+  -  
+  - c
+  - o
+  - p
+  - y
+  - )
+  - .
+- **Rule / logic:** RECAP source-traceability: every RECAP amount must be a live formula traceable to its own feeder sheet; a hard-coded constant inside a formula (`=500000000/1.18)` that contradicts the feeder sheet's total (UTILITY Rs. 10 crore) is a defect.
+- **Impact:** Rs. 32,37,28,813.56 — indeterminate (at the (A) level) (confidence: Medium)
+- **Suggested action:** Replace the hard-coded `=500000000/1.18` in RECAP (HAM)!C28 and RECAP (EPC)!C28 with a live reference to the UTILITY sheet total (UTILITY!F77, Rs. 10.00 crore) — or, if Rs. 50 crore is the intended provision, revise the UTILITY sheet build-up to substantiate it and reference that total instead. Re-issue both RECAP sheets and restate (A), GST, centages and the Total Project Cost from the corrected figure; on resubmission the officer should verify the C28 formula contains no numeric constant.
+
+#### <a id="f-063"></a>F-063 — Hidden misspelled duplicate sheet 'Grade Seperator' carries a Rs. 415.70 crore total that contradicts the live 'Grade Separator' sheet feeding RECAP (Rs. 66.77 crore), and contains a Rs. 21.93 crore amount cell with no derivation
+
+- **Severity:** Major · **Check:** workbook-forensics · **Root cause:** RC-05 Hidden duplicate grade-separator sheet
+- **Finding:** Sheet 'Grade Seperator (hidden)', cells ['Grade Seperator!S41', 'Grade Seperator!S12', 'Grade Separator!F40']. Formula: S41: `=SUM(S6:S17)`; S12: (constant, no formula). Cached value: 4,15,69,74,996.9; recomputed: 4,15,69,74,996.9. 'Grade Seperator' (sheet_state`=hidden)` totals S41 `=SUM(S6:S17)` cached Rs. 4,15,69,74,996.90, while the live sheet 'Grade Separator' feeding RECAP row 10 totals F40 `=SUM(F3:F38)` cached Rs. 66,77,49,148.14 — two incompatible grade-separator costs in one workbook. Inside the hidden sheet, S12 is a hard constant 219,309,175 although its row's own pattern is S`=Q*P` with Q12`=40`,000 (constant) and P12 `=+O12*N12` cached 0 (N12 `=+M12*K12` cached 0), so the pattern value is Rs. 0 and the Rs. 21.93 cr has no in-sheet derivation (rows 14–15 of the same sheet instead back-solve Q as `=+S/P`, i.e. cost-first; row 12 does neither). The hidden sheet is referenced only by 'Normative' (several formulas there contain literal #REF!, e.g. C85 `=+`'Grade Seperator'!#REF!, B87, C90, C93) and by ABS-Re wall!A1 (title). It does not feed RECAP. Related: [F-001](#f-001) - Structure (GAD) drawings for bridges / grade separators were not found in the sample package, so the drawing set that would arbitrate between the hidden sheet's Rs. 415.70 crore total and the live sheet's Rs. 66.77 crore is not in the submission.
+- **Evidence:**
+  - '
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - e
+  - r
+  - a
+  - t
+  - o
+  - r
+  - '
+  -  
+  - (
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - )
+  - !
+  - S
+  - 4
+  - 1
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - S
+  - 6
+  - :
+  - S
+  - 1
+  - 7
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 4
+  - ,
+  - 1
+  - 5
+  - ,
+  - 6
+  - 9
+  - ,
+  - 7
+  - 4
+  - ,
+  - 9
+  - 9
+  - 6
+  - .
+  - 9
+  - 0
+  - .
+  -  
+  - '
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - e
+  - r
+  - a
+  - t
+  - o
+  - r
+  - '
+  - !
+  - S
+  - 1
+  - 2
+  - :
+  -  
+  - h
+  - a
+  - r
+  - d
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 2
+  - 1
+  - ,
+  - 9
+  - 3
+  - ,
+  - 0
+  - 9
+  - ,
+  - 1
+  - 7
+  - 5
+  -  
+  - (
+  - r
+  - o
+  - w
+  -  
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - v
+  - a
+  - l
+  - u
+  - e
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 0
+  - )
+  - .
+  -  
+  - L
+  - i
+  - v
+  - e
+  -  
+  - '
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - o
+  - r
+  - '
+  - !
+  - F
+  - 4
+  - 0
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - F
+  - 3
+  - :
+  - F
+  - 3
+  - 8
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 6
+  - 6
+  - ,
+  - 7
+  - 7
+  - ,
+  - 4
+  - 9
+  - ,
+  - 1
+  - 4
+  - 8
+  - .
+  - 1
+  - 4
+  -  
+  - (
+  - f
+  - e
+  - e
+  - d
+  - s
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - r
+  - o
+  - w
+  -  
+  - 1
+  - 0
+  - )
+  - .
+  -  
+  - H
+  - i
+  - d
+  - d
+  - e
+  - n
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - e
+  - f
+  - e
+  - r
+  - e
+  - n
+  - c
+  - e
+  - d
+  -  
+  - o
+  - n
+  - l
+  - y
+  -  
+  - b
+  - y
+  -  
+  - '
+  - N
+  - o
+  - r
+  - m
+  - a
+  - t
+  - i
+  - v
+  - e
+  - '
+  -  
+  - (
+  - w
+  - i
+  - t
+  - h
+  -  
+  - #
+  - R
+  - E
+  - F
+  - !
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  - s
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - A
+  - B
+  - S
+  - -
+  - R
+  - e
+  -  
+  - w
+  - a
+  - l
+  - l
+  - !
+  - A
+  - 1
+  -  
+  - (
+  - t
+  - i
+  - t
+  - l
+  - e
+  - )
+  - .
+- **Rule / logic:** Workbook sheet hygiene: a hidden duplicate sheet must not carry a total that contradicts the live sheet feeding RECAP; every amount cell must follow its row's derivation pattern or be a formula.
+- **Impact:** Rs. 0 — none in RECAP; Rs. 415.70 cr conflicting total in hidden sheet (confidence: High)
+- **Suggested action:** Delete the hidden 'Grade Seperator' sheet from the workbook (or move it out of the submitted file as a superseded draft) and confirm 'Grade Separator' (F40 = Rs. 66,77,49,148.14) as the only grade-separator costing feeding RECAP row 10. The consultant must also explain or remove the underived Rs. 21,93,09,175 constant at 'Grade Seperator'!S12; on resubmission the officer should verify the workbook contains no hidden duplicate costing sheet.
+
+#### <a id="f-075"></a>F-075 — Adopted design traffic 75 MSA cannot be reproduced from the project's own MSA projection; Main Report Table 4-6 states 72.72 MSA for the same 20-year design life
+
+- **Severity:** Major · **Check:** traffic-pavement-recomputation · **Root cause:** RC-06 Design traffic not reproducible (75 MSA)
+- **Finding:** The adopted design traffic of 75 MSA cannot be reproduced from the project's own MSA projection. Recomputing the projection from the Traffic Survey Report's own inputs gives 67.30 MSA for the 20-year design life (72.72 MSA if the projection is run through 2048), and the Main Report's own Table 4-6 states 72.72 MSA for the same 20-year design life - yet 75 MSA is the figure adopted for pavement design. The direction of the discrepancy is conservative (over-design); the defect is one of traceability: the headline design input contradicts the documents that are supposed to derive it. The evidence below records where each figure appears.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 7
+  - .
+  - 1
+  - .
+  - 2
+  - -
+  - I
+  - I
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 3
+  - 1
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 5
+  - -
+  - 1
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - p
+  - .
+  -  
+  - 2
+  - 0
+  - -
+  - 2
+  - 1
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 8
+  - -
+  - 1
+  -  
+  - M
+  - S
+  - A
+  -  
+  - C
+  - a
+  - l
+  - c
+  - u
+  - l
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - a
+  - t
+  -  
+  - S
+  - a
+  - g
+  - b
+  - a
+  - r
+  - a
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - p
+  - .
+  -  
+  - 8
+  - 3
+  - -
+  - 8
+  - 5
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 4
+  - -
+  - 6
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 8
+  - )
+  -  
+  - v
+  - s
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 6
+  - .
+  - 4
+  - .
+  - 1
+  - -
+  - I
+  - I
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 2
+  - 9
+  - )
+- **Rule / logic:** Design-traffic traceability (IRC:37): the adopted design traffic (MSA) must be reproducible from the project's own traffic projection for the stated design life, and the same figure must appear in the Traffic Report, Pavement Design Report and Main Report.
+- **Clause reference:** IRC:SP:84-2019 Section 5.5 Design Traffic; IRC:37-2018 Cl. 4.3 (design period), Cl. 4.4 (VDF) (IRC:37 entries primary-verified against the code text in the review pass)
+- **Suggested action:** The consultant must either (a) adopt the design traffic its own projection supports — 67.30 MSA for a 20-year design life (72.72 MSA through 2048) — and align Pavement Design Report Section 7.1.2 and Table 5-1 and Main Report Table 4-6 and Section 6.4.1 to that single figure, re-checking the pavement design against it, or (b) place on record the additional inputs and calculation that produce 75 MSA. One reproducible figure must appear in all four places before sanction.
+
+#### <a id="f-077"></a>F-077 — Axle-load survey location contradicts its own sample basis: reports place it Near Netrang (station CVPD 146, multi-axle ADT 2/day) while the sample table uses Sagbara CVPD (3,153) and the Main Report places the survey at Ch. 121+150 near Sagbara
+
+- **Severity:** Major · **Check:** traffic-pavement-recomputation · **Root cause:** RC-07 Axle-load survey station contradiction
+- **Finding:** The axle-load survey on which all VDFs rest is placed at two different stations by the package's own documents. The Traffic Report (Chapter 7 and Annexure-V) and the Pavement Report (Section 3, Table 3-1) place it near Netrang - station CVPD 146, where the multi-axle ADT is 2 vehicles/day - while the Annexure-V sample-adequacy table that validates the survey actually uses the Sagbara CVPD sample of 3,153, and the Main Report (Section 4.2, p.17) places the survey at Ch. 121+150 near Sagbara. A sample drawn at Sagbara cannot validate a survey reported at Netrang, so the location, and with it the sample basis of every VDF in the design, is contradicted inside the package.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - C
+  - h
+  - a
+  - p
+  - t
+  - e
+  - r
+  -  
+  - 7
+  -  
+  - a
+  - n
+  - d
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  -  
+  - d
+  - a
+  - t
+  - a
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  - s
+  - ;
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  -  
+  - s
+  - a
+  - m
+  - p
+  - l
+  - e
+  - -
+  - a
+  - d
+  - e
+  - q
+  - u
+  - a
+  - c
+  - y
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 4
+  - -
+  - 3
+  -  
+  - T
+  - o
+  - t
+  - a
+  - l
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - D
+  - a
+  - t
+  - a
+  -  
+  - o
+  - f
+  -  
+  - N
+  - e
+  - a
+  - r
+  -  
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  -  
+  - C
+  - h
+  - o
+  - k
+  - d
+  - i
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 4
+  - )
+  -  
+  - v
+  - s
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 4
+  - -
+  - 5
+  -  
+  - T
+  - o
+  - t
+  - a
+  - l
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - D
+  - a
+  - t
+  - a
+  -  
+  - o
+  - f
+  -  
+  - N
+  - e
+  - a
+  - r
+  -  
+  - G
+  - a
+  - n
+  - g
+  - a
+  - p
+  - u
+  - r
+  -  
+  - C
+  - h
+  - o
+  - k
+  - d
+  - i
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 7
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 3
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 1
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 3
+  - -
+  - 1
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 4
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 4
+  - .
+  - 2
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 7
+  - )
+- **Rule / logic:** Survey-basis consistency: the axle-load survey location stated in the reports must be the station whose traffic/sample data the VDF computation actually uses.
+- **Clause reference:** IRC:37-2018 Cl. 4.4 (VDF from axle-load survey) (IRC:37 entries primary-verified against the code text in the review pass)
+- **Suggested action:** Establish the actual axle-load survey location from the survey records and state it consistently in Traffic Report Chapter 7 / Annexure-V, Pavement Report Section 3 and Table 3-1, and Main Report Section 4.2. If the survey was at Sagbara (Ch. 121+150, CVPD 3,153), remove the 'Near Netrang' attribution; if it was at Netrang (CVPD 146, 2 multi-axle vehicles/day), the VDFs must be re-derived from an adequate sample for that station before they are relied on.
+
+#### <a id="f-082"></a>F-082 — Curve Reports workbook states two different design speeds for 29 vertical-curve PVIs (VCR/VCR DATA vs Profile Check); for 16 PVIs the K-value adequacy verdict flips with the speed
+
+- **Severity:** Major · **Check:** alignment-recomputation · **Root cause:** RC-08 Two design speeds for 29 PVIs
+- **Finding:** The 'VCR' and 'VCR DATA' sheets state one design speed per PVI while the 'Profile Check' sheet states a different design speed for 29 of 132 PVIs (the speed-transition points are offset between the sheets). K adequacy against the workbook's own 'K Values' table (crest: Intermediate Sight Distance; sag: Headlight Sight Distance) depends on which speed governs: at the lower speed every one of the 130 vertical curves satisfies the table, but at 100 km/h 16 of the 29 disputed PVIs fall below the table minimum for 100 km/h (10 crest with K 70.4-94.09 vs required 135; 6 sag with K 27.9-28.0 vs required 41.5). The remaining 13 disputed PVIs satisfy the table at either speed. This conflict also explains why the v3 run's K advisories grouped these PVIs at 100 km/h: v3's 100 km/h groups match the Profile Check speeds, while VCR/VCR DATA state 80 km/h for the same PVIs. The DPR package itself must be reconciled to a single design speed per PVI before the K advisories can be settled.
+K adequacy is judged on one basis in both this finding and [F-030](#f-030): SSD = 0.278\*V\*t + V^2/(254\*f) (t = 2.5 s; f = 0.36 at 80 km/h, 0.35 at 100 km/h), giving SSD 125.59 m at 80 km/h and 181.99 m at 100 km/h; crest curves are judged on Intermediate Sight Distance (ISD = 2\*SSD, K-min 75.11 at 80 km/h and 157.71 at 100 km/h) and sag curves on the headlight criterion (K-min 26.81 at 80 km/h and 42.17 at 100 km/h), the same criteria the workbook's VCR sheet states it followed. On that basis, at 100 km/h 22 of the 29 disputed PVIs fall below the governing minimum; at 80 km/h 8 of the 29 still fall below it (the crest PVIs with K below 75.11: 52, 68, 80, 82, 96, 116, 118, 122). The design-speed conflict therefore decides the K verdict for 14 of the 29 PVIs, and for the other 15 the verdict is the same at either speed (8 fail at both speeds; 7 pass at both). Three sag PVIs (25, 85, 117, K = 42.0 against a minimum of 42.17) are marginal and are recorded as failing by 0.17 only.
+- **Evidence:**
+  - C
+  - u
+  - r
+  - v
+  - e
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - s
+  -  
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - -
+  -  
+  - l
+  - o
+  - c
+  - a
+  - t
+  - i
+  - o
+  - n
+  - s
+  - :
+  -  
+  - V
+  - C
+  - R
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  -  
+  - =
+  -  
+  - P
+  - V
+  - I
+  - +
+  - 3
+  -  
+  - (
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - S
+  - p
+  - e
+  - e
+  - d
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 9
+  - ,
+  -  
+  - K
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 8
+  - )
+  - ;
+  -  
+  - V
+  - C
+  - R
+  -  
+  - D
+  - A
+  - T
+  - A
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  -  
+  - =
+  -  
+  - P
+  - V
+  - I
+  - +
+  - 1
+  -  
+  - (
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - S
+  - p
+  - e
+  - e
+  - d
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 1
+  - 6
+  - ,
+  -  
+  - K
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 1
+  - 0
+  - )
+  - ;
+  -  
+  - P
+  - r
+  - o
+  - f
+  - i
+  - l
+  - e
+  -  
+  - C
+  - h
+  - e
+  - c
+  - k
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  -  
+  - =
+  -  
+  - P
+  - V
+  - I
+  - +
+  - 1
+  -  
+  - (
+  - S
+  - p
+  - e
+  - e
+  - d
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 1
+  - 2
+  - )
+  - ;
+  -  
+  - '
+  - K
+  -  
+  - V
+  - a
+  - l
+  - u
+  - e
+  - s
+  - '
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - 1
+  -  
+  - (
+  - 8
+  - 0
+  - /
+  - 1
+  - 0
+  - 0
+  -  
+  - k
+  - m
+  - /
+  - h
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  - )
+  - .
+  -  
+  - T
+  - h
+  - e
+  -  
+  - 2
+  - 9
+  -  
+  - d
+  - i
+  - s
+  - p
+  - u
+  - t
+  - e
+  - d
+  -  
+  - P
+  - V
+  - I
+  - s
+  - ,
+  -  
+  - w
+  - i
+  - t
+  - h
+  -  
+  - K
+  - -
+  - m
+  - i
+  - n
+  -  
+  - o
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - R
+  - o
+  - u
+  - n
+  - d
+  - -
+  - 5
+  -  
+  - a
+  - d
+  - o
+  - p
+  - t
+  - e
+  - d
+  -  
+  - b
+  - a
+  - s
+  - i
+  - s
+  -  
+  - (
+  - c
+  - r
+  - e
+  - s
+  - t
+  -  
+  - I
+  - S
+  - D
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  - ,
+  -  
+  - s
+  - a
+  - g
+  -  
+  - H
+  - S
+  - D
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - a
+  - t
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - k
+  - m
+  - /
+  - h
+  -  
+  - -
+  -  
+  - s
+  - e
+  - e
+  -  
+  - b
+  - 2
+  - -
+  - v
+  - e
+  - r
+  - d
+  - i
+  - c
+  - t
+  - .
+  - m
+  - d
+  - )
+  - :
+  - 
+
+  - 
+
+  - |
+  -  
+  - P
+  - V
+  - I
+  -  
+  - |
+  -  
+  - S
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - |
+  -  
+  - T
+  - y
+  - p
+  - e
+  -  
+  - |
+  -  
+  - K
+  -  
+  - a
+  - c
+  - t
+  - u
+  - a
+  - l
+  -  
+  - |
+  -  
+  - L
+  -  
+  - |
+  -  
+  - S
+  - p
+  - e
+  - e
+  - d
+  -  
+  - V
+  - C
+  - R
+  -  
+  - |
+  -  
+  - S
+  - p
+  - e
+  - e
+  - d
+  -  
+  - P
+  - r
+  - o
+  - f
+  - i
+  - l
+  - e
+  -  
+  - C
+  - h
+  - e
+  - c
+  - k
+  -  
+  - |
+  -  
+  - K
+  - -
+  - m
+  - i
+  - n
+  -  
+  - @
+  - 1
+  - 0
+  - 0
+  -  
+  - (
+  - a
+  - d
+  - o
+  - p
+  - t
+  - e
+  - d
+  - )
+  -  
+  - |
+  -  
+  - F
+  - l
+  - i
+  - p
+  - s
+  -  
+  - v
+  - s
+  -  
+  - w
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  -  
+  - |
+  - 
+
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - -
+  - -
+  - -
+  - |
+  - 
+
+  - |
+  -  
+  - 2
+  - 5
+  -  
+  - |
+  -  
+  - 1
+  - 2
+  - 5
+  - +
+  - 4
+  - 7
+  - 6
+  - .
+  - 8
+  - 2
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 3
+  - .
+  - 5
+  - 0
+  - 9
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 2
+  - 9
+  -  
+  - |
+  -  
+  - 1
+  - 2
+  - 6
+  - +
+  - 9
+  - 7
+  - 5
+  - .
+  - 5
+  - 8
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 9
+  - 0
+  - .
+  - 4
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 0
+  - .
+  - 0
+  - 0
+  - 0
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 4
+  - 7
+  -  
+  - |
+  -  
+  - 1
+  - 3
+  - 8
+  - +
+  - 5
+  - 4
+  - 5
+  - .
+  - 0
+  - 2
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 1
+  - 2
+  - 5
+  - .
+  - 1
+  - 3
+  - 6
+  -  
+  - |
+  -  
+  - 4
+  - 6
+  - 3
+  - .
+  - 8
+  - 4
+  - 8
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 5
+  - 1
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 0
+  - +
+  - 9
+  - 1
+  - 6
+  - .
+  - 4
+  - 7
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 5
+  - 7
+  - .
+  - 5
+  - 7
+  - 4
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 3
+  - .
+  - 2
+  - 2
+  - 6
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 5
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 1
+  - +
+  - 3
+  - 5
+  - 1
+  - .
+  - 8
+  - 2
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 2
+  - .
+  - 7
+  - 4
+  - 4
+  -  
+  - |
+  -  
+  - 2
+  - 2
+  - 7
+  - .
+  - 0
+  - 2
+  - 5
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 5
+  - 3
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 2
+  - +
+  - 0
+  - 1
+  - 9
+  - .
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 7
+  - .
+  - 9
+  - 0
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 4
+  - .
+  - 5
+  - 4
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 6
+  - 4
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 5
+  - +
+  - 7
+  - 5
+  - 9
+  - .
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 1
+  - 3
+  - 5
+  -  
+  - |
+  -  
+  - 6
+  - 2
+  - 5
+  - .
+  - 2
+  - 5
+  - 1
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 6
+  - 5
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 6
+  - +
+  - 1
+  - 3
+  - 9
+  - .
+  - 9
+  - 1
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 6
+  - 1
+  - .
+  - 8
+  - 1
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  - .
+  - 0
+  - 0
+  - 0
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 6
+  - 7
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 6
+  - +
+  - 8
+  - 6
+  - 8
+  - .
+  - 6
+  - 9
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 6
+  - .
+  - 2
+  - 2
+  -  
+  - |
+  -  
+  - 2
+  - 1
+  - 5
+  - .
+  - 4
+  - 3
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 6
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 7
+  - +
+  - 3
+  - 9
+  - 5
+  - .
+  - 5
+  - 1
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 0
+  - .
+  - 4
+  -  
+  - |
+  -  
+  - 2
+  - 2
+  - 4
+  - .
+  - 4
+  - 2
+  - 0
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 7
+  - 5
+  -  
+  - |
+  -  
+  - 1
+  - 4
+  - 9
+  - +
+  - 3
+  - 7
+  - 3
+  - .
+  - 9
+  - 1
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 3
+  - .
+  - 8
+  -  
+  - |
+  -  
+  - 2
+  - 5
+  - 9
+  - .
+  - 7
+  - 5
+  - 5
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 7
+  - 9
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 1
+  - +
+  - 0
+  - 3
+  - 7
+  - .
+  - 5
+  - 1
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 0
+  - 7
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 1
+  - +
+  - 4
+  - 2
+  - 6
+  - .
+  - 3
+  - 4
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 4
+  - .
+  - 2
+  - 7
+  - 2
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - 9
+  - .
+  - 6
+  - 1
+  - 5
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 1
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 1
+  - +
+  - 7
+  - 2
+  - 9
+  - .
+  - 9
+  - 1
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 1
+  - 2
+  - .
+  - 4
+  - 4
+  - 5
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 1
+  - +
+  - 9
+  - 8
+  - 4
+  - .
+  - 4
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - 1
+  - 8
+  - 9
+  - .
+  - 2
+  - 3
+  - 8
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 5
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 3
+  - +
+  - 1
+  - 2
+  - 7
+  - .
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 7
+  - 1
+  - .
+  - 0
+  - 4
+  - 4
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 3
+  - +
+  - 5
+  - 8
+  - 9
+  - .
+  - 9
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 1
+  - 3
+  - 5
+  -  
+  - |
+  -  
+  - 5
+  - 4
+  - 9
+  - .
+  - 2
+  - 2
+  - 9
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 8
+  - 7
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 4
+  - +
+  - 5
+  - 8
+  - 7
+  - .
+  - 1
+  - 6
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 6
+  - 1
+  - .
+  - 4
+  - 3
+  -  
+  - |
+  -  
+  - 2
+  - 0
+  - 4
+  - .
+  - 7
+  - 4
+  - 1
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 9
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 9
+  - +
+  - 0
+  - 9
+  - 7
+  - .
+  - 1
+  - 4
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - 2
+  - 4
+  - 3
+  - .
+  - 1
+  - 2
+  - 2
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 9
+  - 7
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 9
+  - +
+  - 3
+  - 0
+  - 0
+  - .
+  - 4
+  - 5
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 8
+  -  
+  - |
+  -  
+  - 9
+  - 2
+  - .
+  - 5
+  - 8
+  - 1
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 1
+  - +
+  - 9
+  - 3
+  - 8
+  - .
+  - 1
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 9
+  - 1
+  - .
+  - 7
+  - 5
+  - 5
+  -  
+  - |
+  -  
+  - 4
+  - 1
+  - 6
+  - .
+  - 2
+  - 7
+  - 6
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 1
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 4
+  - +
+  - 5
+  - 1
+  - 7
+  - .
+  - 0
+  - 2
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 5
+  - .
+  - 7
+  - 6
+  - 3
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 4
+  - +
+  - 8
+  - 3
+  - 8
+  - .
+  - 5
+  - 8
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 9
+  - 4
+  - .
+  - 0
+  - 9
+  -  
+  - |
+  -  
+  - 4
+  - 7
+  - 0
+  - .
+  - 8
+  - 2
+  - 2
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 3
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 5
+  - +
+  - 1
+  - 8
+  - 4
+  - .
+  - 7
+  - 2
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 2
+  - 8
+  -  
+  - |
+  -  
+  - 8
+  - 3
+  - .
+  - 0
+  - 5
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 6
+  - +
+  - 3
+  - 6
+  - 2
+  - .
+  - 1
+  - 0
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 0
+  - .
+  - 4
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 0
+  - .
+  - 3
+  - 9
+  - 8
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 6
+  - +
+  - 6
+  - 0
+  - 4
+  - .
+  - 1
+  - 4
+  -  
+  - |
+  -  
+  - S
+  - a
+  - g
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 2
+  - 7
+  - .
+  - 8
+  - 7
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 4
+  - 2
+  - .
+  - 1
+  - 7
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 1
+  - 8
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 6
+  - +
+  - 9
+  - 1
+  - 6
+  - .
+  - 0
+  - 7
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 0
+  - .
+  - 4
+  -  
+  - |
+  -  
+  - 3
+  - 7
+  - 0
+  - .
+  - 7
+  - 7
+  - 7
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 2
+  - 2
+  -  
+  - |
+  -  
+  - 1
+  - 6
+  - 9
+  - +
+  - 0
+  - 1
+  - 8
+  - .
+  - 1
+  - 2
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 7
+  - 0
+  - .
+  - 4
+  -  
+  - |
+  -  
+  - 4
+  - 1
+  - 7
+  - .
+  - 5
+  - 0
+  - 9
+  - m
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - N
+  -  
+  - |
+  - 
+
+  - |
+  -  
+  - 1
+  - 2
+  - 6
+  -  
+  - |
+  -  
+  - 1
+  - 7
+  - 0
+  - +
+  - 8
+  - 0
+  - 0
+  - .
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - C
+  - r
+  - e
+  - s
+  - t
+  -  
+  - |
+  -  
+  - 1
+  - 3
+  - 6
+  - .
+  - 0
+  - 7
+  - 6
+  -  
+  - |
+  -  
+  - 6
+  - 0
+  - 7
+  - .
+  - 6
+  - 0
+  - 6
+  - m
+  -  
+  - |
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - 8
+  - 0
+  -  
+  - |
+  -  
+  - 1
+  - 5
+  - 7
+  - .
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - Y
+  -  
+  - |
+  - 
+
+  - 
+
+  - O
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - w
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  - '
+  - s
+  -  
+  - o
+  - w
+  - n
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  - ,
+  -  
+  - 1
+  - 6
+  -  
+  - o
+  - f
+  -  
+  - t
+  - h
+  - e
+  -  
+  - 2
+  - 9
+  -  
+  - f
+  - l
+  - i
+  - p
+  -  
+  - v
+  - e
+  - r
+  - d
+  - i
+  - c
+  - t
+  -  
+  - b
+  - e
+  - t
+  - w
+  - e
+  - e
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - t
+  - w
+  - o
+  -  
+  - s
+  - t
+  - a
+  - t
+  - e
+  - d
+  -  
+  - s
+  - p
+  - e
+  - e
+  - d
+  - s
+  -  
+  - (
+  - 1
+  - 0
+  -  
+  - c
+  - r
+  - e
+  - s
+  - t
+  - ,
+  -  
+  - 6
+  -  
+  - s
+  - a
+  - g
+  - )
+  - ;
+  -  
+  - o
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - a
+  - d
+  - o
+  - p
+  - t
+  - e
+  - d
+  -  
+  - b
+  - a
+  - s
+  - i
+  - s
+  -  
+  - 6
+  -  
+  - o
+  - f
+  -  
+  - t
+  - h
+  - e
+  -  
+  - 2
+  - 9
+  -  
+  - c
+  - h
+  - a
+  - n
+  - g
+  - e
+  -  
+  - v
+  - e
+  - r
+  - d
+  - i
+  - c
+  - t
+  -  
+  - r
+  - e
+  - l
+  - a
+  - t
+  - i
+  - v
+  - e
+  -  
+  - t
+  - o
+  -  
+  - t
+  - h
+  - e
+  -  
+  - w
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  -  
+  - a
+  - t
+  -  
+  - 1
+  - 0
+  - 0
+  -  
+  - k
+  - m
+  - /
+  - h
+  -  
+  - (
+  - P
+  - V
+  - I
+  -  
+  - 2
+  - 5
+  - ,
+  -  
+  - 6
+  - 4
+  - ,
+  -  
+  - 8
+  - 5
+  - ,
+  -  
+  - 8
+  - 6
+  - ,
+  -  
+  - 1
+  - 1
+  - 7
+  - ,
+  -  
+  - 1
+  - 2
+  - 6
+  - )
+  - .
+  -  
+  - F
+  - u
+  - l
+  - l
+  -  
+  - m
+  - a
+  - c
+  - h
+  - i
+  - n
+  - e
+  - -
+  - r
+  - e
+  - a
+  - d
+  - a
+  - b
+  - l
+  - e
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  - :
+  -  
+  - r
+  - o
+  - u
+  - n
+  - d
+  - 5
+  - /
+  - w
+  - s
+  - -
+  - a
+  - b
+  - /
+  - b
+  - 2
+  - -
+  - k
+  - t
+  - a
+  - b
+  - l
+  - e
+  - .
+  - j
+  - s
+  - o
+  - n
+  - .
+- **Rule / logic:** Design-speed uniqueness: all sheets of one workbook must state one design speed per PVI; K adequacy is then judged once, at the governing speed, against the K-min table (adopted basis; see the K-table verification record).
+- **Clause reference:** IRC:SP:84-2019 Section 2, Clause 2.2 Design Speed and Clause 2.9 Geometric Design (per clause-map; K minima taken from the workbook's own 'K Values' sheet, sourced in-workbook to IRC SP 23 Standards)
+- **Suggested action:** Declare one governing design speed per PVI in the Curve Reports workbook — correct the VCR / VCR DATA sheets or the Profile Check sheet so all three state the same speed-transition points for the 29 disputed PVIs — then re-run the K-adequacy check against the workbook's 'K Values' table at the governing speeds and record design exceptions for the 16 PVIs that fall below the 100 km/h minima if 100 km/h governs.
+
+#### <a id="f-088"></a>F-088 — Table 10-1 financing lines repeat F-036's wrong-base computation on Table 10-1's own base
+
+- **Severity:** Major · **Check:** financial-recomputation · **Root cause:** RC-02 Financing/IDC computed on the wrong base
+- **Finding:** Combined understatement inside Table 10-1's (C) and Total Project Cost (impact Rs. -4,09,28,393.54).
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - ,
+  -  
+  - p
+  - .
+  - 5
+  - 2
+  - ,
+  -  
+  - i
+  - i
+  - i
+  -  
+  - F
+  - i
+  - n
+  - a
+  - n
+  - c
+  - i
+  - n
+  - g
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - @
+  -  
+  - 1
+  - .
+  - 5
+  - %
+  -  
+  - o
+  - n
+  -  
+  - D
+  - e
+  - b
+  - t
+  -  
+  - (
+  - 7
+  - 0
+  - %
+  -  
+  - o
+  - f
+  -  
+  - (
+  - A
+  - )
+  - )
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 8
+  - ,
+  - 2
+  - 9
+  - ,
+  - 6
+  - 6
+  - ,
+  - 0
+  - 0
+  - 0
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - ,
+  -  
+  - p
+  - .
+  - 5
+  - 2
+  - ,
+  -  
+  - i
+  - v
+  -  
+  - I
+  - n
+  - t
+  - e
+  - r
+  - e
+  - s
+  - t
+  -  
+  - d
+  - u
+  - r
+  - i
+  - n
+  - g
+  -  
+  - C
+  - o
+  - n
+  - s
+  - t
+  - r
+  - u
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - @
+  -  
+  - 1
+  - 0
+  - .
+  - 1
+  - 3
+  - %
+  -  
+  - p
+  - .
+  - a
+  - .
+  -  
+  - o
+  - n
+  -  
+  - D
+  - e
+  - b
+  - t
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 5
+  - 6
+  - ,
+  - 0
+  - 2
+  - ,
+  - 9
+  - 7
+  - ,
+  - 0
+  - 5
+  - 4
+- **Rule / logic:** Percentage-base rule: Financing Cost and IDC must be computed on their labelled base, Debt = 70% of (A), in every restatement of the build-up including Main Report Table 10-1.
+- **Impact:** Rs. 4,09,28,393.54 — printed Table 10-1 TPC too low (component of F-036 family) (confidence: High)
+- **Suggested action:** Recompute Table 10-1's Financing Cost and IDC on the labelled base — Debt = 70% of (A) — increasing the two lines by a combined Rs. 4,09,28,393.54, restate Table 10-1's (C) and Total Project Cost, and apply the matching correction ([F-036](#f-036)) in RECAP (HAM) so the report and the workbook state one corrected Total Project Cost.
+
+#### <a id="f-096"></a>F-096 — Rigid-section GSB (TCS-13A/13B, 3,360 cum) is billed twice in Abs-MCW(RE): inside item 8 and again as item 15
+
+- **Severity:** Major · **Check:** quantity-recompute · **Root cause:** RC-R6-01 Rigid-section GSB double-counted between Abs-MCW(RE) items 8 and 15
+- **Finding:** In Mes-MCW(RE), item 8 (GSB, flexible section) contains TCS-13A and TCS-13B rows (1,060 m x 10 m x 0.15 m = 1,590 cum and 1,180 m x 10 m x 0.15 m = 1,770 cum) whose quantities are inside item 8's block total of 239,391.70 cum, which Abs-MCW(RE) item 8 books in full (formula ='Mes-MCW(RE)'!I194). The identical two rows are the whole of item 15 (GSB, rigid section), whose block total of 3,360 cum Abs-MCW(RE) item 15 books again (formula ='Mes-MCW(RE)'!I347) at Rs 1,809.05/cum = Rs 60,78,408. The same 3,360 cum of rigid-section GSB is therefore priced twice in the same abstract. Verified twice: (1) row-level recompute of both Mes blocks by two independent parsers (openpyxl numeric-order and column/pandas paths agree: item 8 total 239,391.70 incl. 1,590+1,770 rigid rows; item 15 total 3,360.00 = the same rows); (2) formula inspection of Abs-MCW(RE) showing both abstract quantities pull the two Mes block totals, plus a hand spot-check (1,060+1,180) x 10 x 0.15 = 3,360 cum.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Mes-MCW(RE)', items 8 and 15: Item 8 TCS-13A row 1x1060x10x0.15`=1590` and TCS-13B row 1x1180x10x0.15`=1770` are inside item 8's total 239,391.70; item 15 consists of the identical two rows totalling 3,360. [item8_total_cum: 239391.7; item8_rigid_rows_cum: 3360.0; item15_total_cum: 3360.0]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-MCW(RE)', items 8 and 15 (formula view): Item 8 quantity cell ='Mes-MCW(RE)'!I194 (item 8 block total); item 15 quantity cell ='Mes-MCW(RE)'!I347 (item 15 block total) at rate Rs 1,809.05/cum, amount Rs 60,78,408. [duplicated_qty_cum: 3360.0; duplicated_amount_rs: 6078408]
+- **Rule / logic:** Quantity recompute (fix-list C2 remainder) — every measured quantity should be abstracted exactly once; severity per the review pass D4 rubric: money-chain break >= Rs 10 lakh reconcilable from another sheet in the same submission = Major.
+- **Impact:** Rs. 60,78,408 — printed civil cost too high (duplicated quantity priced twice) (confidence: High)
+- **Suggested action:** Remove the TCS-13A/13B rows from one of the two items (the rigid-section GSB belongs with items 15-17) and reduce Abs-MCW(RE) by 3,360 cum / Rs 60,78,408 in the duplicated item.
+
+#### <a id="f-097"></a>F-097 — Mes-SR(RE): U-Turn rows are dimensioned in items 7, 10 and 12 but excluded from their block totals (SUM ranges end one row early) — Rs 1.51 crore of service-road quantities never reach Abs-SR(RE)
+
+- **Severity:** Major · **Check:** quantity-recompute · **Root cause:** RC-R6-02 Mes-SR(RE) block totals exclude the U-Turn rows
+- **Finding:** Every Mes-SR(RE) pavement block carries the same extra elements (Tappering, Truck Lay Bye, U-Turn). The U-Turn row is included in the block totals of items 5, 6, 8 (DLC), 9, 11, 13, 14 and 15, but in items 7 (GSB), 10 (WMM) and 12 (tack coat) the Total formula's SUM range ends one row before the U-Turn row: item 7 Total I106 `=SUM(I92:I104)` with the U-Turn quantity 3,630 cum at I105; item 10 Total I167 `=SUM(I156:I165)` with U-Turn 4,537.5 cum at I166; item 12 Total I203 `=SUM(I189:I201)` with U-Turn 18,150 sqm at I202. Abs-SR(RE) books the block totals, so the U-Turn's GSB (3,630 cum x Rs 1,811.39 = Rs 65,75,346), WMM (4,537.5 cum x Rs 1,825.12 = Rs 82,81,482) and tack coat (18,150 sqm x Rs 13.98 = Rs 2,53,737) — Rs 1,51,10,565 in total — are measured but not abstracted, while the same element's subgrade, DLC, PQC, primer, DBM and BC quantities are abstracted. Verified twice: (1) independent row-level recompute (column-position parse) of every Mes-SR(RE) block: TCS rows + extras including U-Turn exceed the abstract by exactly the U-Turn row quantity in items 7/10/12 and match the abstract to <`=0.01` in all other pavement items; (2) formula inspection of the three Total cells showing SUM ranges ending one row short, contrasted with items 11/13/14 whose ranges include their U-Turn row.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Mes-SR(RE)', items 7, 10, 12 (Total cells I106, I167, I203): SUM ranges I92:I104, I156:I165, I189:I201 exclude the U-Turn rows at I105 (3,630 cum), I166 (4,537.5 cum), I202 (18,150 sqm); items 11/13/14 totals include their U-Turn rows. [item7_excluded_cum: 3630.0; item10_excluded_cum: 4537.5; item12_excluded_sqm: 18150.0]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-SR(RE)', items 7, 10, 12: Abstract quantities equal the truncated block totals (39,200.74 cum; 2,422.37 cum; 20,837.60 sqm). At abstract rates the excluded quantities total Rs 1,51,10,565. [excluded_amount_rs: 15110565]
+- **Rule / logic:** Quantity recompute (fix-list C2 remainder) — measurement-to-abstract completeness; severity per the review pass D4 rubric: money-chain break >= Rs 10 lakh reconcilable from the same sheet = Major.
+- **Impact:** Rs. 1,51,10,565 — measured quantities not abstracted (abstract understated) (confidence: High)
+- **Suggested action:** Extend the three SUM ranges to include the U-Turn row (or, if the U-Turn is measured in the junction estimate, remove its rows from these blocks and say so); Abs-SR(RE) items 7/10/12 increase by 3,630 cum, 4,537.5 cum and 18,150 sqm respectively if the rows stand.
+
+### 7.3 Minor (50)
+
+#### <a id="f-012"></a>F-012 — Spreadsheet error values in cost sheet 'ABS Light'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'ABS Light' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 13 cell(s) holding spreadsheet error values (broken formulas): R1C1 #REF!; R7C2 #REF!; R7C7 #REF!; R9C2 #REF!; R9C7 #REF!; R11C2 #REF! (first 6 of 13 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Light': R1C1 #REF!; R7C2 #REF!; R7C7 #REF!; R9C2 #REF!; R9C7 #REF!; R11C2 #REF! (first 6 of 13 shown) [error_cells: 13]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'ABS Light'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-013"></a>F-013 — Spreadsheet error values in cost sheet 'ABS Retaining'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'ABS Retaining' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 8 cell(s) holding spreadsheet error values (broken formulas): R1C1 #REF!; R6C4 #REF!; R8C4 #REF!; R10C4 #REF!; R12C4 #REF!; R15C4 #REF! (first 6 of 8 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Retaining': R1C1 #REF!; R6C4 #REF!; R8C4 #REF!; R10C4 #REF!; R12C4 #REF!; R15C4 #REF! (first 6 of 8 shown) [error_cells: 8]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'ABS Retaining'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-014"></a>F-014 — Spreadsheet error values in cost sheet 'ABS Retaining.'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'ABS Retaining.' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 3 cell(s) holding spreadsheet error values (broken formulas): R8C4 #N/A; R9C4 #N/A; R10C4 #N/A. Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Retaining.': R8C4 #N/A; R9C4 #N/A; R10C4 #N/A [error_cells: 3]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'ABS Retaining.'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-015"></a>F-015 — Spreadsheet error values in cost sheet 'ABS-Re wall'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'ABS-Re wall' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 3 cell(s) holding spreadsheet error values (broken formulas): R15C3 #REF!; R15C6 #REF!; R15C7 #REF!. Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS-Re wall': R15C3 #REF!; R15C6 #REF!; R15C7 #REF! [error_cells: 3]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'ABS-Re wall'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-016"></a>F-016 — Spreadsheet error values in cost sheet 'ABS. OF FURNITURE'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'ABS. OF FURNITURE' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 42 cell(s) holding spreadsheet error values (broken formulas): R1C1 #REF!; R7C2 #REF!; R7C7 #REF!; R9C2 #REF!; R9C7 #REF!; R11C2 #REF! (first 6 of 42 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS. OF FURNITURE': R1C1 #REF!; R7C2 #REF!; R7C7 #REF!; R9C2 #REF!; R9C7 #REF!; R11C2 #REF! (first 6 of 42 shown) [error_cells: 42]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'ABS. OF FURNITURE'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-017"></a>F-017 — Spreadsheet error values in cost sheet 'Abs-Misc'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'Abs-Misc' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 3 cell(s) holding spreadsheet error values (broken formulas): R12C9 #REF!; R13C9 #REF!; R29C8 #REF!. Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-Misc': R12C9 #REF!; R13C9 #REF!; R29C8 #REF! [error_cells: 3]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'Abs-Misc'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-018"></a>F-018 — Spreadsheet error values in cost sheet 'Abs-SR(Wid)'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'Abs-SR(Wid)' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 27 cell(s) holding spreadsheet error values (broken formulas): R6C2 #REF!; R6C7 #REF!; R8C2 #REF!; R8C7 #REF!; R10C2 #REF!; R10C7 #REF! (first 6 of 27 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-SR(Wid)': R6C2 #REF!; R6C7 #REF!; R8C2 #REF!; R8C7 #REF!; R10C2 #REF!; R10C7 #REF! (first 6 of 27 shown) [error_cells: 27]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'Abs-SR(Wid)'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-019"></a>F-019 — Spreadsheet error values in cost sheet 'Abs-Toll'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'Abs-Toll' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 17 cell(s) holding spreadsheet error values (broken formulas): R1C1 #REF!; R12C4 #REF!; R12C5 #REF!; R12C7 #REF!; R14C4 #REF!; R15C5 #REF! (first 6 of 17 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-Toll': R1C1 #REF!; R12C4 #REF!; R12C5 #REF!; R12C7 #REF!; R14C4 #REF!; R15C5 #REF! (first 6 of 17 shown) [error_cells: 17]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'Abs-Toll'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-020"></a>F-020 — Spreadsheet error values in cost sheet 'TCS Schedule'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** Sheet 'TCS Schedule' of Cost Estimate - Road works (R4) (15.09.2026).xlsx contains 12 cell(s) holding spreadsheet error values (broken formulas): R14C26 #N/A; R14C27 #N/A; R24C26 #N/A; R24C27 #N/A; R30C26 #N/A; R30C27 #N/A (first 6 of 12 shown). Any total depending on these cells is unreliable.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'TCS Schedule': R14C26 #N/A; R14C27 #N/A; R24C26 #N/A; R24C27 #N/A; R30C26 #N/A; R30C27 #N/A (first 6 of 12 shown) [error_cells: 12]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in sheet 'TCS Schedule'; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair the broken formulas and re-issue the workbook with all cells calculating.
+
+#### <a id="f-024"></a>F-024 — Duplicate item serial numbers in abstract 'Abs-MCW(Wid)'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-14 Duplicate item serial numbers in abstracts
+- **Finding:** Abstract 'Abs-MCW(Wid)' (Sub Estimate No. 1 : Road Work - Main Carriageway (Widening)) reuses item serial number(s) 2, 3, 4, 5, 6; item references from other documents become ambiguous.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-MCW(Wid)': Sub Estimate No. 1 : Road Work - Main Carriageway (Widening) [duplicate_serials: 2, 3, 4, 5, 6]
+- **Rule / logic:** Internal table consistency (notice area iv).
+- **Suggested action:** Renumber the items in this abstract uniquely.
+
+#### <a id="f-025"></a>F-025 — Duplicate item serial numbers in abstract 'Abs-Misc'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-14 Duplicate item serial numbers in abstracts
+- **Finding:** Abstract 'Abs-Misc' (Sub Estimate No. 4 : Miscellaneous Items) reuses item serial number(s) 1, 2; item references from other documents become ambiguous.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-Misc': Sub Estimate No. 4 : Miscellaneous Items [duplicate_serials: 1, 2]
+- **Rule / logic:** Internal table consistency (notice area iv).
+- **Suggested action:** Renumber the items in this abstract uniquely.
+
+#### <a id="f-026"></a>F-026 — Duplicate item serial numbers in abstract 'ABS Retaining.'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-14 Duplicate item serial numbers in abstracts
+- **Finding:** Abstract 'ABS Retaining.' (Sub Estimate No. 13 : Retaining Wall) reuses item serial number(s) 2; item references from other documents become ambiguous.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Retaining.': Sub Estimate No. 13 : Retaining Wall [duplicate_serials: 2]
+- **Rule / logic:** Internal table consistency (notice area iv).
+- **Suggested action:** Renumber the items in this abstract uniquely.
+
+#### <a id="f-027"></a>F-027 — Duplicate item serial numbers in abstract 'ABS Light'
+
+- **Severity:** Minor · **Check:** workbook-hygiene · **Root cause:** RC-14 Duplicate item serial numbers in abstracts
+- **Finding:** Abstract 'ABS Light' (Sub Estimate No. 9 : Highway Lighting) reuses item serial number(s) 3; item references from other documents become ambiguous.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'ABS Light': Sub Estimate No. 9 : Highway Lighting [duplicate_serials: 3]
+- **Rule / logic:** Internal table consistency (notice area iv).
+- **Suggested action:** Renumber the items in this abstract uniquely.
+
+#### <a id="f-032"></a>F-032 — Existing minor bridge count differs — Schedule A summary vs Main Report
+
+- **Severity:** Minor · **Check:** headline-parameter-sweep · **Root cause:** RC-single: Existing minor bridge count differs — Schedule A summary vs Main
+- **Finding:** Schedule A's structure summary counts 20 existing minor bridges, but the Main Report's existing-structure list states 21 minor bridges. Schedule A's own minor-bridge list enumerates 21 entries, agreeing with the Main Report — the summary figure appears to be the odd one out.
+- **Evidence:**
+  - Schedule A (NH-753B).pdf — page 10, structure summary table: No. of Minor Bridges [schedule_a_count: 20]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 11, existing structures list: Minor Bridge (existing) [main_report_count: 21]
+  - Schedule A (NH-753B).pdf — minor bridge list table: entries enumerated in Schedule A's own minor-bridge list [schedule_a_list_entries: 21]
+- **Rule / logic:** Structure inventory consistency (proposal Check 7) applied to existing structures.
+- **Clause reference:** IRC:SP:19-2001 §1.4 (section-level anchor — the DPR is the basis of technical, administrative and financial sanction; no single headline-consistency clause exists)
+- **Suggested action:** Correct the minor-bridge count in Schedule A's structure summary (or the list it summarises) so the contract schedule and the Main Report agree.
+
+#### <a id="f-033"></a>F-033 — Main Report's proposed structure counts differ between its Table 6-2 and Table 6-8
+
+- **Severity:** Minor · **Check:** headline-parameter-sweep · **Root cause:** RC-single: Main Report's proposed structure counts differ between its Table
+- **Finding:** The Main Report's two proposed-structure tables disagree. box culverts: Table 6-2 = 94, Table 6-8 total = 95; major bridges: Table 6-2 = 5, Table 6-8 total = 6; minor bridges: Table 6-2 = 26, Table 6-8 total = 30; pup: Table 6-2 = 12, Table 6-8 total = 11. For box culverts, major bridges, minor bridges, the difference equals exactly the 'Retain' count in Table 6-8, so Table 6-2 appears to exclude retained structures without saying so. For pup, the difference is not explained by the retained count and is an outright numeric conflict between the two tables.
+- **Evidence:**
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 26, Table 6-2 (Key Features): proposed structure counts [box culverts: 94; major bridges: 5; minor bridges: 26; pup: 12]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 32, Table 6-8 (improvement summary): proposed structure totals (Retain / Widening / Reconstruction / New) [box culverts: 95; major bridges: 6; minor bridges: 30; pup: 11]
+- **Rule / logic:** Internal table consistency (proposal Check 11) applied across report tables.
+- **Clause reference:** IRC:SP:19-2001 §1.4 (section-level anchor — the DPR is the basis of technical, administrative and financial sanction; no single headline-consistency clause exists)
+- **Suggested action:** State the counting basis in Table 6-2 (whether retained structures are included) and correct the pedestrian-underpass count so both tables agree.
+
+#### <a id="f-038"></a>F-038 — 'Major Bridge' sheet lists 5 major bridges but its own Total cell says '4 No.'
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: 'Major Bridge' sheet lists 5 major bridges but its own Total cel
+- **Finding:** The 'Major Bridge' sheet enumerates 5 major bridges (Sr. 1–5) but its Total row states '4 No.'. The 'Bridge' sheet independently lists the same major bridges feeding RECAP 9A.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'Major Bridge', row 11 (Total): listed rows vs stated total [listed_rows: 5; stated_total: 4]
+- **Rule / logic:** Workbook structure-count reconciliation.
+- **Suggested action:** Correct the Total cell to 5 No. (or annotate what the stated number counts).
+
+#### <a id="f-039"></a>F-039 — Pavement Design Report Table 2-1 prints PCU factors differing from the Traffic Survey Report for four classes; its stated PCU totals cannot be reproduced from its own factors
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Pavement Design Report Table 2-1 prints PCU factors differing fr
+- **Finding:** Table 2-1 of the Pavement Design Report adopts PCU factors that differ from the Traffic Survey Report's adopted factors (BUS/2 Axle/3 Axle Truck: Pavement 1.5 vs Traffic 3; Multi Axle Truck: Pavement 3 vs Traffic 4.5; Truck-trailer, Agricultural
+Tractor-trailer: Pavement 3 vs Traffic 4.5; Tractor Without Trailer: Pavement 4.5 vs Traffic 1.5). Recomputing the table's PCU totals from its own printed factors gives stated 18,110 PCU vs recomputed 14,533.0 PCU; stated 6,820 PCU vs recomputed 6,737.5 PCU — the stated totals are the Traffic Report's, computed with the Traffic Report's factors.
+- **Evidence:**
+  - NH 753B - Pavement Design Report.pdf — Table 2-1 (AADT summary): adopted PCU factors and stated PCU totals [pavement_factors: Sc/Mc: 0.5; 3-Wheeler: 1.0; Car/Jeep/Taxi: 1.0; LCV: 1.5; BUS/2 Axle/3 Axle Truck: 1.5; Multi Axle Truck: 3.0; Truck-trailer, Agricultural
+Tractor-trailer: 3.0; Tractor Without Trailer: 4.5; stated_pcu: 18110.0, 6820.0; recomputed_pcu: 14533.0, 6737.5]
+  - Traffic Survey Report — Tables 4-3 / 4-5, 'Adopted passenger car units' row: adopted PCU factors used for the stated totals [traffic_factors: 0.5, 1.0, 1.0, 1.5, 3.0, 4.5, 4.5, 1.5]
+- **Rule / logic:** PDF table arithmetic.
+- **Suggested action:** Correct the adopted-PCU column in Pavement Table 2-1 to the Traffic Report factors actually used for the stated totals.
+
+#### <a id="f-040"></a>F-040 — Traffic Report station table (p.21) per-day row does not add up: class values sum to 13,796 but the Grand Total cell states 13,794
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Traffic Report station table (p.21) per-day row does not add up:
+- **Finding:** In the Traffic Survey Report's station summary table on page 21, the 'Total no. of Vehicle Per Days' row's class values (5,435, 1,169, 4,039, 725, 1,191, 1,181, 41, 15) sum to 13,796, but its Grand Total cell states 13,794. The stated figure equals the rounded weekly total (96,554 / 7 = 13,793.4), while the report's other station table derives ADT as the sum of the rounded class values — the two station tables follow two different ADT derivation rules, and this one's row disagrees with itself.
+- **Evidence:**
+  - NH 753B Traffic Survey Report.pdf — page 21, station summary table: 'Total no. of Vehicle Per Days' row [class_values: 5435.0, 1169.0, 4039.0, 725.0, 1191.0, 1181.0, 41.0, 15.0; sum: 13796.0; stated_grand_total: 13794.0; weekly_total: 96554.0]
+- **Rule / logic:** PDF table arithmetic.
+- **Suggested action:** State one ADT derivation rule and make the per-day row internally additive, or footnote the rounding.
+
+#### <a id="f-041"></a>F-041 — Schedule B slip-road table (p.8): a row Total does not equal LHS + RHS; the table total inherits the error
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Schedule B slip-road table (p.8): a row Total does not equal LHS
+- **Finding:** Row-level check of the slip-road table: row 20 (from Ch. 20): LHS 0 + RHS 400 != stated Total 450 m. The table's Total (23,840 m) is the sum of the stated row totals; on the rows' own LHS/RHS data it should be 23,790 m.
+- **Evidence:**
+  - Schedule B (NH-753B).pdf — page 8, slip-road table: row totals vs LHS + RHS [bad_rows: 20; stated_table_total: 23840.0; recomputed_table_total: 23790.0]
+- **Rule / logic:** PDF table arithmetic.
+- **Suggested action:** Correct the row Total to LHS + RHS and the table total to the recomputed sum.
+
+#### <a id="f-042"></a>F-042 — Schedule C tree-plantation table: segment rows sum to 4,050 trees; the stated Total is 4,051
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Schedule C tree-plantation table: segment rows sum to 4,050 tree
+- **Finding:** All 69 segment rows of Schedule C's tree-plantation table were re-added: lengths sum to 30,380 m, agreeing with the stated length total (30,380 m), and every row's tree count equals round(Length / 7.5 m spacing) — yet the tree column sums to 4,050, not the printed Total of 4,051.
+- **Evidence:**
+  - Schedule C (NH-753B).pdf — tree-plantation table, Total row (p.23): row sums vs stated totals [rows: 69; sum_length_m: 30380.0; stated_length_m: 30380.0; sum_trees: 4050.0; stated_trees: 4051.0]
+- **Rule / logic:** PDF table arithmetic.
+- **Suggested action:** Correct the Total to 4,050 trees.
+
+#### <a id="f-043"></a>F-043 — Estimate workbook 'RA' sheet carries two columns both headed 'RATE' that disagree on 99 of 166 priced items
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Estimate workbook 'RA' sheet carries two columns both headed 'RA
+- **Finding:** The 'RA' (rate analysis) sheet has two columns both headed 'RATE'. They disagree on 99 of the 166 priced items (examples: CTB: Rs. 2,449.53 vs Rs. 2,436.12; FOOTPATH_SEPARATOR: Rs. 1,028.35 vs Rs. 1,026.52; PRIME_COAT: Rs. 37.11 vs Rs. 37.17; TACK_BITUMINOUS: Rs. 11.41 vs Rs. 11.43; TACK_GRANULAR: Rs. 13.98 vs Rs. 14.01). The first column is formula-driven from the rate analysis; the second is a static copy. The abstract rates trace to the first column — the second is an unlabelled stale copy a reviewer could easily price from.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'RA': two 'RATE' columns compared row by row [items_compared: 166; items_disagreeing: 99; examples: CTB: Rs. 2,449.53 vs Rs. 2,436.12, FOOTPATH_SEPARATOR: Rs. 1,028.35 vs Rs. 1,026.52, PRIME_COAT: Rs. 37.11 vs Rs. 37.17, TACK_BITUMINOUS: Rs. 11.41 vs Rs. 11.43, TACK_GRANULAR: Rs. 13.98 vs Rs. 14.01]
+- **Rule / logic:** Workbook rate consistency.
+- **Suggested action:** Delete or clearly label the stale second RATE column so the sheet carries one authoritative rate per item.
+
+#### <a id="f-046"></a>F-046 — Pavement Design Report Table 6-2: soil samples have gradation splits totalling more than 100%
+
+- **Severity:** Minor · **Check:** deep-sweep · **Root cause:** RC-single: Pavement Design Report Table 6-2: soil samples have gradation sp
+- **Finding:** Gravel + Sand + Silt & Clay must total 100%. Of 53 samples in Table 6-2, 3 do not: sample 4 (Ch. 122+000 RHS): 28 + 50 + 24 = 102%; sample 5 (Ch. 123+000 LHS): 12 + 52 + 42 = 106%; sample 12 (Ch. 130+000 RHS): 16 + 51 + 36 = 103%. The remaining samples total exactly 100%.
+- **Evidence:**
+  - NH 753B - Pavement Design Report.pdf — Table 6-2 (soil test results), sample rows 4, 5, 12: gradation splits (G / S / M&C) [sample_4: G: 28.0; S: 50.0; MC: 24.0; sum: 102.0; sample_5: G: 12.0; S: 52.0; MC: 42.0; sum: 106.0; sample_12: G: 16.0; S: 51.0; MC: 36.0; sum: 103.0]
+- **Rule / logic:** PDF table arithmetic.
+- **Suggested action:** Obtain corrected lab gradations for the listed samples; percentage splits above 100% undermine the soil-data table the CBR design rests on.
+
+#### <a id="f-048"></a>F-048 — Traffic survey station identity cannot be reconciled across the Main Report and Traffic Report: the same stations carry different chainages in different tables, and the Traffic Report ATCC 'chainages' are station IDs, not chainages
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-18 Traffic survey station identity/chainage conflicts
+- **Finding:** The traffic survey stations cannot be tied to one location per station. Two separate defects combine. (1) Parser/reporting artifact in the Traffic Report ATCC table: the values extracted as ATCC 'chainages' - '2' for the Gangapur station and '1' for the Netrang station - are not chainages at all; they are station serial/ID values read from the table's ID column, so the Traffic Report ATCC table, as extracted, states no chainage for either station. (2) Genuine cross-table conflict: the Main Report itself assigns each station two different chainages - the Gangapur station (Dediapada Sagbara Road near Gangapur) is at Ch. 141+750 in Table 4-1 but Ch. 137+800 in Table 4-2, and the Netrang station (Dediapada Netrang Road near Netrang) is at Ch. 164+000 in Table 4-1 but Ch. 172+270 in Table 4-2. The Traffic Report's classified-count figure (Fig. 4-2) places TVC-1 at Ch. 172+300 and TVC-2 at Ch. 137+800, which match neither Table 4-1 TVC chainage (TVC-1 141+750, TVC-2 164+000); the 137+800 / 172+270 values in the Main Report belong to its Table 4-2 ATCC stations. Separately, the homogeneous-section pairing is swapped between Main Report tables: Table 4-2 pairs ATCC-1 with HS-1 and ATCC-2 with HS-2, but Table 4-3 pairs ATCC-1 with HS-2 and ATCC-2 with HS-1. Because AADT, PCU and axle-load results are reported per station, the counts cannot be tied to a location unambiguously until one authoritative chainage per station is fixed.
+Station master table (chainage per source):
+| Station (as named in the reports) | Station IDs used | GPS | Chainage - Main Table 4-1 | Chainage - Main Table 4-2 | Chainage - Traffic Report ATCC table | Chainage - Traffic Report Fig. 4-2 (TVC) |
+|---|---|---|---|---|---|---|
+| Dediapada Sagbara Road near Gangapur | ATCC / TVC (numbering differs per table) | not in findings - lift from Main Tables 4-1/4-2 | 141+750 | 137+800 | '2' - station ID, not a chainage | TVC-2: 137+800 |
+| Dediapada Netrang Road near Netrang | ATCC / TVC (numbering differs per table) | not in findings - lift from Main Tables 4-1/4-2 | 164+000 | 172+270 | '1' - station ID, not a chainage | TVC-1: 172+300 |
+- **Evidence:**
+  - NH 753B Draft DPR (Main Report)-R1.pdf / NH 753B Traffic Survey Report.pdf — Main Report Tables 4-1 / 4-2 / 4-3; Traffic Report ATCC table and Fig. 4-2: Station master table (chainage per source) - see the station master table. GPS coordinates: NOT stated in the source evidence for either station (the stations are identified by GPS coordinates in Main Tables 4-1/4-2, but no coordinate values are carried in the extracted evidence); the GPS column is accordingly left unpopulated in this table. [tvc_traffic_fig_4_2: TVC-1: 172+300; TVC-2: 137+800; tvc_main_table_4_1: TVC-1: 141+750; TVC-2: 164+000; atcc_main_table_4_2: ATCC-1: 137+800; ATCC-2: 172+270; atcc_traffic_report_table: Gangapur station: station ID '2' (not a chainage); Netrang station: station ID '1' (not a chainage); hs_table_4_2: ATCC-1: HS-1; ATCC-2: HS-2; hs_table_4_3: ATCC-1: HS-2; ATCC-2: HS-1]
+- **Rule / logic:** Cross-table station identity: one survey station must carry one ID, one chainage and one GPS position in every table of every report that cites it.
+- **Suggested action:** Fix one authoritative chainage (and GPS) per survey station in a single station master table; correct Main Report Tables 4-1, 4-2 and 4-3 and the Traffic Report ATCC table and Fig. 4-2 caption to it; and re-issue the Traffic Report ATCC table with its station-ID column labelled as ID, not chainage.
+
+#### <a id="f-049"></a>F-049 — Axle-load survey date differs between reports: Traffic Report says 23 April 2026, Pavement Report says 22 April 2026
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-single: Axle-load survey date differs between reports: Traffic Report sa
+- **Finding:** Both reports describe the same 24-hour axle-load survey, but the Traffic Survey Report dates it 23 April 2026 and the Pavement Design Report 22 April 2026.
+- **Evidence:**
+  - NH 753B Traffic Survey Report.pdf — axle-load survey section: survey date as stated [date: 23 April 2026]
+  - NH 753B - Pavement Design Report.pdf — axle-load survey section: survey date as stated [date: 22 April 2026]
+- **Rule / logic:** Cross-report fact consistency.
+- **Suggested action:** Correct the survey date in one of the two reports.
+
+#### <a id="f-050"></a>F-050 — Traffic survey window is stated inconsistently inside the Traffic Survey Report itself
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-single: Traffic survey window is stated inconsistently inside the Traffi
+- **Finding:** The report dates its own traffic survey two different ways: 7 March to 14 March (p.5); 7 January to 14 March (p.16); 7 January to 8 March (p.22). One of the stated windows has a start month that cannot belong to the same survey.
+- **Evidence:**
+  - NH 753B Traffic Survey Report.pdf — page 5: survey window stated as 7 March to 14 March [window: 7 March to 14 March]
+  - NH 753B Traffic Survey Report.pdf — page 16: survey window stated as 7 January to 14 March [window: 7 January to 14 March]
+  - NH 753B Traffic Survey Report.pdf — page 22: survey window stated as 7 January to 8 March [window: 7 January to 8 March]
+- **Rule / logic:** Internal fact consistency.
+- **Suggested action:** State the actual survey window consistently throughout the report.
+
+#### <a id="f-051"></a>F-051 — Main Report's vehicle-growth regression is stated to be of 'Assam' vehicles in a Gujarat project
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-single: Main Report's vehicle-growth regression is stated to be of 'Assa
+- **Finding:** The Main Report states the growth rates were derived from 'regression of vehicles of Assam', although the project is in Gujarat (the State named throughout the report; 'Assam' occurs once, in this sentence) — a passage carried over from another project's report.
+- **Evidence:**
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 18: regression passage [regression_state: Assam; project_state: Gujarat; occurrences_of_named_state: 1]
+- **Rule / logic:** Cross-report fact consistency.
+- **Suggested action:** Correct the passage to Gujarat and confirm the growth rates were in fact derived from Gujarat registration data.
+
+#### <a id="f-052"></a>F-052 — Schedule A states the existing 4-lane section as 990 m in the narrative but its lane-configuration table gives 830 m
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-single: Schedule A states the existing 4-lane section as 990 m in the na
+- **Finding:** Schedule A's site narrative describes a '990 m section where the existing carriageway is 4-lane', while its own lane-configuration table's Four-Lane row spans 830 m (the Main Report's existing-carriageway table agrees with the table figure).
+- **Evidence:**
+  - Schedule A (NH-753B).pdf — site narrative and lane-configuration table: existing 4-lane length as stated in each place [narrative_m: 990; table_m: 830]
+- **Rule / logic:** Internal fact consistency.
+- **Suggested action:** Correct the narrative figure to 830 m.
+
+#### <a id="f-053"></a>F-053 — TCS-13B is described inconsistently between the TCS schedule, the drawing title block and the Main Report
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-16 TCS type described inconsistently across documents
+- **Finding:** For TCS-13B the sources disagree: slip_side: schedule says LHS, drawing says RHS, main says LHS. The schedule is what the chainage-wise TCS assignment and the estimate follow, so a drawing or caption that describes the type differently misstates what will be built at every TCS-13B location.
+- **Evidence:**
+  - TCS Schedule / TCS Drawings / Main Report — TCS-13B descriptions: conflicting attributes per source [slip_side: schedule: LHS; drawing: RHS; main: LHS]
+- **Rule / logic:** TCS description consistency.
+- **Suggested action:** Align the TCS-13B description in the schedule, drawing title block and Main Report figure caption.
+
+#### <a id="f-055"></a>F-055 — TCS-9B is described inconsistently between the TCS schedule, the drawing title block and the Main Report
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-16 TCS type described inconsistently across documents
+- **Finding:** For TCS-9B the sources disagree: connecting: schedule says True, drawing says False, main says True. The schedule is what the chainage-wise TCS assignment and the estimate follow, so a drawing or caption that describes the type differently misstates what will be built at every TCS-9B location.
+- **Evidence:**
+  - TCS Schedule / TCS Drawings / Main Report — TCS-9B descriptions: conflicting attributes per source [connecting: schedule: True; drawing: False; main: True]
+- **Rule / logic:** TCS description consistency.
+- **Suggested action:** Align the TCS-9B description in the schedule, drawing title block and Main Report figure caption.
+
+#### <a id="f-056"></a>F-056 — PUP count differs between the presentation summary and every other source
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-single: PUP count differs between the presentation summary and every oth
+- **Finding:** Pedestrian underpasses are counted five ways across the package: PPT summary slide: 13; PPT structure list: 12; Schedule B summary: 12; Schedule B §2.9.5 list: 12; Main Report Table 6-2: 12. Four sources agree; the presentation's summary slide is the outlier.
+- **Evidence:**
+  - PATSC PPT / Schedule B / Main Report — PUP counts per source: counts as extracted from each source [PPT summary slide: 13; PPT structure list: 12; Schedule B summary: 12; Schedule B §2.9.5 list: 12; Main Report Table 6-2: 12]
+- **Rule / logic:** Cross-document count consistency.
+- **Suggested action:** Correct the outlying PUP count to the figure the other sources agree on.
+
+#### <a id="f-060"></a>F-060 — Toll sign board: exempted-dignitaries list numbering is broken (10 missing, 19 used twice, 22 missing / 26 out of sequence)
+
+- **Severity:** Minor · **Check:** drawings-coverage · **Root cause:** RC-single: Toll sign board: exempted-dignitaries list numbering is broken (
+- **Finding:** The 'USER EXEMPTED DIGNITARIES' list printed on the toll sign board (Netrang Road Furniture Drawing.pdf, pp.26 and 27) is numbered incorrectly. Duplicated number: 19. Missing numbers: 10, 18, 22. Out of sequence: the entry 'THE SECRETARY, HOUSE OF PEOPLE' carries number 26 but is printed between 21 and 23. Sequence as extracted: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 19, 19, 20, 21, 23, 24, 25. Verified twice: (1) streaming extraction of pp.26-27; (2) independent direct PyMuPDF re-extraction of source pp.26-27 - identical sequence on both pages.
+- **Evidence:**
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - F
+  - u
+  - r
+  - n
+  - i
+  - t
+  - u
+  - r
+  - e
+  -  
+  - D
+  - r
+  - a
+  - w
+  - i
+  - n
+  - g
+  - .
+  - p
+  - d
+  - f
+  - ,
+  -  
+  - p
+  - p
+  - .
+  - 2
+  - 6
+  -  
+  - a
+  - n
+  - d
+  -  
+  - 2
+  - 7
+  - ,
+  -  
+  - '
+  - U
+  - S
+  - E
+  - R
+  -  
+  - E
+  - X
+  - E
+  - M
+  - P
+  - T
+  - E
+  - D
+  -  
+  - D
+  - I
+  - G
+  - N
+  - I
+  - T
+  - A
+  - R
+  - I
+  - E
+  - S
+  - '
+  -  
+  - s
+  - i
+  - g
+  - n
+  -  
+  - b
+  - o
+  - a
+  - r
+  - d
+  -  
+  - t
+  - e
+  - x
+  - t
+  -  
+  - b
+  - l
+  - o
+  - c
+  - k
+  - .
+  -  
+  - D
+  - u
+  - p
+  - l
+  - i
+  - c
+  - a
+  - t
+  - e
+  - d
+  -  
+  - n
+  - u
+  - m
+  - b
+  - e
+  - r
+  - :
+  -  
+  - 1
+  - 9
+  -  
+  - |
+  -  
+  - M
+  - i
+  - s
+  - s
+  - i
+  - n
+  - g
+  -  
+  - n
+  - u
+  - m
+  - b
+  - e
+  - r
+  - s
+  - :
+  -  
+  - 1
+  - 0
+  - ,
+  -  
+  - 1
+  - 8
+  - ,
+  -  
+  - 2
+  - 2
+  -  
+  - |
+  -  
+  - O
+  - u
+  - t
+  -  
+  - o
+  - f
+  -  
+  - s
+  - e
+  - q
+  - u
+  - e
+  - n
+  - c
+  - e
+  - :
+  -  
+  - '
+  - T
+  - H
+  - E
+  -  
+  - S
+  - E
+  - C
+  - R
+  - E
+  - T
+  - A
+  - R
+  - Y
+  - ,
+  -  
+  - H
+  - O
+  - U
+  - S
+  - E
+  -  
+  - O
+  - F
+  -  
+  - P
+  - E
+  - O
+  - P
+  - L
+  - E
+  - '
+  -  
+  - c
+  - a
+  - r
+  - r
+  - i
+  - e
+  - s
+  -  
+  - 2
+  - 6
+  - ,
+  -  
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - b
+  - e
+  - t
+  - w
+  - e
+  - e
+  - n
+  -  
+  - 2
+  - 1
+  -  
+  - a
+  - n
+  - d
+  -  
+  - 2
+  - 3
+  -  
+  - |
+  -  
+  - S
+  - e
+  - q
+  - u
+  - e
+  - n
+  - c
+  - e
+  -  
+  - e
+  - x
+  - t
+  - r
+  - a
+  - c
+  - t
+  - e
+  - d
+  - :
+  -  
+  - 1
+  - ,
+  -  
+  - 2
+  - ,
+  -  
+  - 3
+  - ,
+  -  
+  - 4
+  - ,
+  -  
+  - 5
+  - ,
+  -  
+  - 6
+  - ,
+  -  
+  - 7
+  - ,
+  -  
+  - 8
+  - ,
+  -  
+  - 9
+  - ,
+  -  
+  - 1
+  - 1
+  - ,
+  -  
+  - 1
+  - 2
+  - ,
+  -  
+  - 1
+  - 3
+  - ,
+  -  
+  - 1
+  - 4
+  - ,
+  -  
+  - 1
+  - 5
+  - ,
+  -  
+  - 1
+  - 6
+  - ,
+  -  
+  - 1
+  - 7
+  - ,
+  -  
+  - 1
+  - 9
+  - ,
+  -  
+  - 1
+  - 9
+  - ,
+  -  
+  - 2
+  - 0
+  - ,
+  -  
+  - 2
+  - 1
+  - ,
+  -  
+  - 2
+  - 3
+  - ,
+  -  
+  - 2
+  - 4
+  - ,
+  -  
+  - 2
+  - 5
+  - .
+- **Rule / logic:** Drawing text-sequence integrity: a numbered list on an issued drawing must run consecutively with no missing, duplicated or out-of-sequence numbers.
+- **Suggested action:** Renumber the dignitaries board sequentially and re-issue the two sheets
+
+#### <a id="f-064"></a>F-064 — 'Minor Bridge' amount column has two hard-coded amounts that break the sheet's own quantity-derived pattern and exactly copy totals from the parallel 'Minor Bridge (2)' sheet
+
+- **Severity:** Minor · **Check:** workbook-forensics · **Root cause:** RC-17 Constants hard-coded inside formula columns
+- **Finding:** Sheet 'Minor Bridge (hidden)', cells ['Minor Bridge!Y9', 'Minor Bridge!Y12', 'Minor Bridge!Y25']. Formula: Column pattern: Y `=+X*10000` (rows 6,7,8,10,11,...); Y9 and Y12 are constants. Cached value: Rs. 16,00,44,228; recomputed: Rs. 14,36,98,425. Minor Bridge!Y9 is the constant 59,347,612 where the column pattern `=X9*10000` gives 60,375,000 (X9 cached 6037.5) — difference −10,27,388. Y12 is the constant 19,771,191 where `=X12*10000` gives 2,398,000 (X12 cached 239.8) — difference +1,73,73,191. Both constants are exactly equal to amount cells in the parallel hidden sheet 'Minor Bridge (2)' (W15 = 59,347,612 and W12 = 19,771,191). Y25 `=SUM(Y5:Y24)` cached Rs. 16,00,44,228 includes both constants; on the sheet's own pattern the total would be Rs. 14,36,98,425 (net effect +1,63,45,803). Note the contrast with 'Minor Bridge (2)', whose W-column constants are cost-first by design (their X cells back-solve as `=+W/V)` — no such back-solve exists in 'Minor Bridge', whose X cells are independent quantity products (`=+Q*P).`
+- **Evidence:**
+  - '
+  - M
+  - i
+  - n
+  - o
+  - r
+  -  
+  - B
+  - r
+  - i
+  - d
+  - g
+  - e
+  - '
+  -  
+  - (
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - )
+  - !
+  - Y
+  - 9
+  - :
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  -  
+  - 5
+  - 9
+  - ,
+  - 3
+  - 4
+  - 7
+  - ,
+  - 6
+  - 1
+  - 2
+  - ;
+  -  
+  - c
+  - o
+  - l
+  - u
+  - m
+  - n
+  -  
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - =
+  - X
+  - 9
+  - \*
+  - 1
+  - 0
+  - 0
+  - 0
+  - 0
+  -  
+  - g
+  - i
+  - v
+  - e
+  - s
+  -  
+  - 6
+  - 0
+  - ,
+  - 3
+  - 7
+  - 5
+  - ,
+  - 0
+  - 0
+  - 0
+  - .
+  -  
+  - Y
+  - 1
+  - 2
+  - :
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  -  
+  - 1
+  - 9
+  - ,
+  - 7
+  - 7
+  - 1
+  - ,
+  - 1
+  - 9
+  - 1
+  - ;
+  -  
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - g
+  - i
+  - v
+  - e
+  - s
+  -  
+  - 2
+  - ,
+  - 3
+  - 9
+  - 8
+  - ,
+  - 0
+  - 0
+  - 0
+  - .
+  -  
+  - Y
+  - 2
+  - 5
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - Y
+  - 5
+  - :
+  - Y
+  - 2
+  - 4
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - 6
+  - ,
+  - 0
+  - 0
+  - ,
+  - 4
+  - 4
+  - ,
+  - 2
+  - 2
+  - 8
+  -  
+  - (
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - t
+  - o
+  - t
+  - a
+  - l
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - 4
+  - ,
+  - 3
+  - 6
+  - ,
+  - 9
+  - 8
+  - ,
+  - 4
+  - 2
+  - 5
+  - )
+  - .
+  -  
+  - B
+  - o
+  - t
+  - h
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  - s
+  -  
+  - e
+  - q
+  - u
+  - a
+  - l
+  -  
+  - '
+  - M
+  - i
+  - n
+  - o
+  - r
+  -  
+  - B
+  - r
+  - i
+  - d
+  - g
+  - e
+  -  
+  - (
+  - 2
+  - )
+  - '
+  - !
+  - W
+  - 1
+  - 5
+  -  
+  - (
+  - 5
+  - 9
+  - ,
+  - 3
+  - 4
+  - 7
+  - ,
+  - 6
+  - 1
+  - 2
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - W
+  - 1
+  - 2
+  -  
+  - (
+  - 1
+  - 9
+  - ,
+  - 7
+  - 7
+  - 1
+  - ,
+  - 1
+  - 9
+  - 1
+  - )
+  - .
+- **Rule / logic:** Column-pattern consistency: every cell in a formula column must follow the column's pattern (Y = X x 10000); a hard constant that breaks the pattern and copies another sheet's total is a defect.
+- **Suggested action:** Restore the column formula `=X*10000` in 'Minor Bridge'!Y9 and Y12 — or record the basis for the two constants and reconcile them against 'Minor Bridge (2)' — then restate the sheet total at Y25 (Rs. 14,36,98,425 on the sheet's own pattern, a net change of Rs. 1,63,45,803) and every abstract that draws on it.
+
+#### <a id="f-065"></a>F-065 — Both RECAP sheets hide rows 22–26 (a dead legacy build-up) and hide the entire signature block
+
+- **Severity:** Minor · **Check:** workbook-forensics · **Root cause:** RC-single: Both RECAP sheets hide rows 22–26 (a dead legacy build-up) and h
+- **Finding:** Sheet 'RECAP (HAM) / RECAP (EPC)', cells ['RECAP (HAM) rows 22-26', 'RECAP (HAM) rows 50-58', 'RECAP (EPC) rows 22-26', 'RECAP (EPC) rows 46-54']. Formula: C25 `=SUM(C21:C24)`; C26 `=SUM(C25:C25)` (both RECAPs). Cached value: Rs. 7,90,07,95,909.51; recomputed: Rs. 7,90,07,95,909.51. Rows 22–26 are hidden in both RECAPs. They hold a superseded build-up: r22 'Cost of Utility shifting (excluding GST)' (C empty), r23 'Total Civil Cost incl. utility shifting' (C empty), r24 'Escalation @ 5% for 4 years on (B)' (C empty), r25 (C) `=SUM(C21:C24)` and r26 (D) `=SUM(C25:C25)`, both merely duplicating C21 (Rs. 7,90,07,95,909.51). Reference search: C25/C26 are referenced only by the hidden block's own D/G/J columns — the visible build-up (rows 27+) never uses them. Separately, the signatory block (Deputy Executive Engineer / Executive Engineer / Superintending Engineer / Chief Engineer (NH) & AS, NH Sub Division Idar / NH Division Ahmedabad / NH Circle / R&B Dept Gandhinagar) sits on hidden rows 50–58 (HAM) and 46–54 (EPC), so the RECAP as displayed/printed shows neither the dead block nor any signature block.
+- **Evidence:**
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 2
+  - 2
+  - -
+  - 2
+  - 6
+  -  
+  - a
+  - n
+  - d
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 5
+  - 0
+  - -
+  - 5
+  - 8
+  -  
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - ;
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 2
+  - 2
+  - -
+  - 2
+  - 6
+  -  
+  - a
+  - n
+  - d
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 4
+  - 6
+  - -
+  - 5
+  - 4
+  -  
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - .
+  -  
+  - H
+  - i
+  - d
+  - d
+  - e
+  - n
+  -  
+  - C
+  - 2
+  - 5
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - C
+  - 2
+  - 1
+  - :
+  - C
+  - 2
+  - 4
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - C
+  - 2
+  - 6
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - C
+  - 2
+  - 5
+  - :
+  - C
+  - 2
+  - 5
+  - )
+  - ,
+  -  
+  - e
+  - a
+  - c
+  - h
+  -  
+  - e
+  - q
+  - u
+  - a
+  - l
+  -  
+  - t
+  - o
+  -  
+  - C
+  - 2
+  - 1
+  -  
+  - =
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 7
+  - ,
+  - 9
+  - 0
+  - ,
+  - 0
+  - 7
+  - ,
+  - 9
+  - 5
+  - ,
+  - 9
+  - 0
+  - 9
+  - .
+  - 5
+  - 1
+  - ;
+  -  
+  - C
+  - 2
+  - 2
+  - :
+  - C
+  - 2
+  - 4
+  -  
+  - b
+  - l
+  - a
+  - n
+  - k
+  - .
+  -  
+  - S
+  - i
+  - g
+  - n
+  - a
+  - t
+  - u
+  - r
+  - e
+  -  
+  - b
+  - l
+  - o
+  - c
+  - k
+  -  
+  - (
+  - D
+  - e
+  - p
+  - u
+  - t
+  - y
+  -  
+  - E
+  - x
+  - e
+  - c
+  - u
+  - t
+  - i
+  - v
+  - e
+  -  
+  - E
+  - n
+  - g
+  - i
+  - n
+  - e
+  - e
+  - r
+  -  
+  - /
+  -  
+  - E
+  - x
+  - e
+  - c
+  - u
+  - t
+  - i
+  - v
+  - e
+  -  
+  - E
+  - n
+  - g
+  - i
+  - n
+  - e
+  - e
+  - r
+  -  
+  - /
+  -  
+  - S
+  - u
+  - p
+  - e
+  - r
+  - i
+  - n
+  - t
+  - e
+  - n
+  - d
+  - i
+  - n
+  - g
+  -  
+  - E
+  - n
+  - g
+  - i
+  - n
+  - e
+  - e
+  - r
+  -  
+  - /
+  -  
+  - C
+  - h
+  - i
+  - e
+  - f
+  -  
+  - E
+  - n
+  - g
+  - i
+  - n
+  - e
+  - e
+  - r
+  -  
+  - (
+  - N
+  - H
+  - )
+  -  
+  - &
+  -  
+  - A
+  - S
+  - ;
+  -  
+  - N
+  - H
+  -  
+  - S
+  - u
+  - b
+  -  
+  - D
+  - i
+  - v
+  - i
+  - s
+  - i
+  - o
+  - n
+  -  
+  - I
+  - d
+  - a
+  - r
+  -  
+  - /
+  -  
+  - N
+  - H
+  -  
+  - D
+  - i
+  - v
+  - i
+  - s
+  - i
+  - o
+  - n
+  -  
+  - A
+  - h
+  - m
+  - e
+  - d
+  - a
+  - b
+  - a
+  - d
+  - )
+  -  
+  - s
+  - i
+  - t
+  - s
+  -  
+  - o
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - i
+  - n
+  -  
+  - b
+  - o
+  - t
+  - h
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  - s
+  - .
+- **Rule / logic:** RECAP cross-foot / sheet hygiene: hidden rows must not contain a superseded build-up whose block letters (B)/(C)/(D) are reused with different meanings by the live build-up, and the signature block must not be hidden.
+- **Suggested action:** Delete the dead rows 22–26 build-up from both RECAP sheets (or unhide it and label it superseded), and unhide the signatory block (RECAP (HAM) rows 50–58, RECAP (EPC) rows 46–54) so the printed RECAP is complete; on resubmission the officer should confirm no hidden rows remain in either RECAP sheet.
+
+#### <a id="f-066"></a>F-066 — The RA sheet's only formula cell is an external link to a workbook outside the package (TRUCK_LAY_BYE rate, Rs. 38,72,500); the workbook carries 5 external-link parts, none resolvable from the submission
+
+- **Severity:** Minor · **Check:** workbook-forensics · **Root cause:** RC-single: The RA sheet's only formula cell is an external link to a workbo
+- **Finding:** Sheet 'RA', cells ['RA!C170']. Formula: `=+`'[5]RA-MISC'!J86. Cached value: Rs. 38,72,500; recomputed: None. RA has 839 non-empty cells but exactly 1 formula: C170 (item RA-03 TRUCK_LAY_BYE) =`=+`'[5]RA-MISC'!J86, cached Rs. 38,72,500. External link 5 targets 'Rate Analysis - Netrang.xlsx' (absolute path on the consultant's workstation, drive D:, folder 'NH-753B\Part-1 Netrang-Dediyapada-Sagbara\15. Feasibility\Estimates-3\...'). The workbook carries 5 externalLink parts in total: VUP R1.xlsx, Cost Estimate - Road works (R2).xlsx, MNB (Box) R1.xlsx, Culvert R1.xlsx, Rate Analysis - Netrang.xlsx (paths under a personal folder on drive X: of the consultant's workstation and D:\NH-753B\...); none is in the submitted package, and most cached external sheet-data blocks carry refreshError`=True.` Only C170 is still a live formula; the other links are residual. C170 nevertheless sits inside RA!$C$4:$C$170, the exact range abstract sheets search via INDEX/MATCH to resolve rates, so the unverifiable external value is inside the live lookup domain. (RA's two disagreeing RATE columns are v3 [F-043](#f-043) — not re-reported.)
+- **Evidence:**
+  - S
+  - h
+  - e
+  - e
+  - t
+  -  
+  - '
+  - R
+  - A
+  - '
+  - !
+  - C
+  - 1
+  - 7
+  - 0
+  -  
+  - (
+  - i
+  - t
+  - e
+  - m
+  -  
+  - R
+  - A
+  - -
+  - 0
+  - 3
+  -  
+  - T
+  - R
+  - U
+  - C
+  - K
+  - _
+  - L
+  - A
+  - Y
+  - _
+  - B
+  - Y
+  - E
+  - )
+  - :
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - +
+  - '
+  - [
+  - 5
+  - ]
+  - R
+  - A
+  - -
+  - M
+  - I
+  - S
+  - C
+  - '
+  - !
+  - J
+  - 8
+  - 6
+  - ,
+  -  
+  - c
+  - a
+  - c
+  - h
+  - e
+  - d
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 3
+  - 8
+  - ,
+  - 7
+  - 2
+  - ,
+  - 5
+  - 0
+  - 0
+  -  
+  - -
+  -  
+  - t
+  - h
+  - e
+  -  
+  - o
+  - n
+  - l
+  - y
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - a
+  - m
+  - o
+  - n
+  - g
+  -  
+  - R
+  - A
+  - '
+  - s
+  -  
+  - 8
+  - 3
+  - 9
+  -  
+  - n
+  - o
+  - n
+  - -
+  - e
+  - m
+  - p
+  - t
+  - y
+  -  
+  - c
+  - e
+  - l
+  - l
+  - s
+  - .
+  -  
+  - W
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  -  
+  - c
+  - a
+  - r
+  - r
+  - i
+  - e
+  - s
+  -  
+  - 5
+  -  
+  - e
+  - x
+  - t
+  - e
+  - r
+  - n
+  - a
+  - l
+  - L
+  - i
+  - n
+  - k
+  -  
+  - p
+  - a
+  - r
+  - t
+  - s
+  -  
+  - (
+  - V
+  - U
+  - P
+  -  
+  - R
+  - 1
+  - .
+  - x
+  - l
+  - s
+  - x
+  - ;
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 2
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  - ;
+  -  
+  - M
+  - N
+  - B
+  -  
+  - (
+  - B
+  - o
+  - x
+  - )
+  -  
+  - R
+  - 1
+  - .
+  - x
+  - l
+  - s
+  - x
+  - ;
+  -  
+  - C
+  - u
+  - l
+  - v
+  - e
+  - r
+  - t
+  -  
+  - R
+  - 1
+  - .
+  - x
+  - l
+  - s
+  - x
+  - ;
+  -  
+  - R
+  - a
+  - t
+  - e
+  -  
+  - A
+  - n
+  - a
+  - l
+  - y
+  - s
+  - i
+  - s
+  -  
+  - -
+  -  
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  - .
+  - x
+  - l
+  - s
+  - x
+  - )
+  - ,
+  -  
+  - n
+  - o
+  - n
+  - e
+  -  
+  - i
+  - n
+  -  
+  - t
+  - h
+  - e
+  -  
+  - s
+  - u
+  - b
+  - m
+  - i
+  - t
+  - t
+  - e
+  - d
+  -  
+  - p
+  - a
+  - c
+  - k
+  - a
+  - g
+  - e
+  - ;
+  -  
+  - e
+  - x
+  - t
+  - e
+  - r
+  - n
+  - a
+  - l
+  -  
+  - p
+  - a
+  - t
+  - h
+  - s
+  -  
+  - r
+  - e
+  - d
+  - a
+  - c
+  - t
+  - e
+  - d
+  -  
+  - -
+  -  
+  - s
+  - e
+  - e
+  -  
+  - A
+  - 1
+  - 0
+  -  
+  - p
+  - a
+  - t
+  - c
+  - h
+  -  
+  - f
+  - o
+  - r
+  -  
+  - t
+  - h
+  - i
+  - s
+  -  
+  - f
+  - i
+  - n
+  - d
+  - i
+  - n
+  - g
+  - .
+  -  
+  - C
+  - 1
+  - 7
+  - 0
+  -  
+  - l
+  - i
+  - e
+  - s
+  -  
+  - i
+  - n
+  - s
+  - i
+  - d
+  - e
+  -  
+  - t
+  - h
+  - e
+  -  
+  - l
+  - i
+  - v
+  - e
+  -  
+  - l
+  - o
+  - o
+  - k
+  - u
+  - p
+  -  
+  - r
+  - a
+  - n
+  - g
+  - e
+  -  
+  - R
+  - A
+  - !
+  - $
+  - C
+  - $
+  - 4
+  - :
+  - $
+  - C
+  - $
+  - 1
+  - 7
+  - 0
+  - .
+- **Rule / logic:** External-link integrity: no live rate cell may resolve through an external workbook link that is not part of the submitted package; external-link parts must be resolvable from the submission.
+- **Suggested action:** Make the workbook self-contained: replace the external link in RA!C170 with the TRUCK_LAY_BYE rate analysis inside this workbook (or a documented constant with its source recorded), and remove all 5 external-link parts (VUP R1, Cost Estimate R2, MNB (Box) R1, Culvert R1, Rate Analysis - Netrang). On resubmission the officer should verify no formula references a workbook outside the package, so the Rs. 38,72,500 rate feeding the abstracts via INDEX/MATCH is traceable.
+
+#### <a id="f-070"></a>F-070 — Schedule B box-culvert lists total 92; Main Report Table 6-8 claims 94 before retained structures (one extra new, one extra reconstruction)
+
+- **Severity:** Minor · **Check:** structures-deep-check · **Root cause:** RC-single: Schedule B box-culvert lists total 92; Main Report Table 6-8 cla
+- **Finding:** The box-culvert count does not reconcile between the two documents that state it. Schedule B's own lists (S.7.2.5 new box culverts, pp.36-37, and S.7.2.8 reconstruction, pp.38-39) total 92 box culverts, and Schedule B's own summary (S.7.7, p.44) agrees with its lists; the Main Report's summary table (Table 6-8, p.32) claims 94 before retained structures are counted - one extra new box culvert and one extra reconstruction that appear in no Schedule B list. Either two culverts are missing from Schedule B or Table 6-8 overstates the count by 2.
+- **Evidence:**
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - p
+  - .
+  - 3
+  - 6
+  - -
+  - 3
+  - 7
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 2
+  - .
+  - 5
+  -  
+  - n
+  - e
+  - w
+  -  
+  - b
+  - o
+  - x
+  -  
+  - c
+  - u
+  - l
+  - v
+  - e
+  - r
+  - t
+  -  
+  - l
+  - i
+  - s
+  - t
+  -  
+  - |
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - p
+  - .
+  - 3
+  - 8
+  - -
+  - 3
+  - 9
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 2
+  - .
+  - 8
+  -  
+  - r
+  - e
+  - c
+  - o
+  - n
+  - s
+  - t
+  - r
+  - u
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - l
+  - i
+  - s
+  - t
+  -  
+  - |
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 4
+  - 4
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 7
+  -  
+  - s
+  - u
+  - m
+  - m
+  - a
+  - r
+  - y
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 3
+  - 2
+  - ,
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 6
+  - -
+  - 8
+- **Rule / logic:** Cross-document structure-count reconciliation: the structure lists in Schedule B and the Main Report summary table (Table 6-8) must state the same counts by category (new / reconstruction / widening / retain).
+- **Suggested action:** Identify the two culverts behind MR's 37th new / 57th reconstructed counts and add them to Schedule B, or correct Table 6-8 to 36/56.
+
+#### <a id="f-071"></a>F-071 — Main Report Table 6-8 'Retain' structures (1 major bridge, 4 minor bridges, 1 box culvert) have no counterpart anywhere in Schedule B
+
+- **Severity:** Minor · **Check:** structures-deep-check · **Root cause:** RC-single: Main Report Table 6-8 'Retain' structures (1 major bridge, 4 min
+- **Finding:** Main Report Table 6-8 (p.32) carries a 'Retain' column - 1 major bridge, 4 minor bridges and 1 box culvert to be retained - but no retained-structure entry corresponding to these six structures exists anywhere in Schedule B: its retained-bridges list (S.7.3.4, p.43) and its widening lists (S.7.2.3, p.35; S.7.2.6, p.37) and major-bridge reconstruction list (p.41) contain no counterpart. Six structures are therefore programmed for retention in the Main Report with no Schedule B basis.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 3
+  - 2
+  - ,
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 6
+  - -
+  - 8
+  -  
+  - R
+  - e
+  - t
+  - a
+  - i
+  - n
+  -  
+  - c
+  - o
+  - l
+  - u
+  - m
+  - n
+  -  
+  - |
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 4
+  - 3
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 3
+  - .
+  - 4
+  -  
+  - r
+  - e
+  - t
+  - a
+  - i
+  - n
+  - e
+  - d
+  -  
+  - b
+  - r
+  - i
+  - d
+  - g
+  - e
+  - s
+  -  
+  - l
+  - i
+  - s
+  - t
+  -  
+  - |
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 3
+  - 5
+  -  
+  - §
+  - 7
+  - .
+  - 2
+  - .
+  - 3
+  -  
+  - a
+  - n
+  - d
+  -  
+  - p
+  - .
+  - 3
+  - 7
+  -  
+  - §
+  - 7
+  - .
+  - 2
+  - .
+  - 6
+  -  
+  - w
+  - i
+  - d
+  - e
+  - n
+  - i
+  - n
+  - g
+  -  
+  - l
+  - i
+  - s
+  - t
+  - s
+  - ;
+  -  
+  - p
+  - .
+  - 4
+  - 1
+  -  
+  - m
+  - a
+  - j
+  - o
+  - r
+  - -
+  - b
+  - r
+  - i
+  - d
+  - g
+  - e
+  -  
+  - r
+  - e
+  - c
+  - o
+  - n
+  - s
+  - t
+  - r
+  - u
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - l
+  - i
+  - s
+  - t
+- **Rule / logic:** Cross-document structure-count reconciliation: every structure counted in the Main Report summary table (Table 6-8), including the Retain column, must have a counterpart entry in Schedule B.
+- **Suggested action:** List the retained structures with rehabilitation proposals in Schedule B, or remove the Retain entries from Table 6-8 and state the existing major bridge's treatment explicitly.
+
+#### <a id="f-072"></a>F-072 — Schedule B minor-bridge reconstruction Sr. 19 is entered on a different basis (existing chainage '150+250', 2x30`=60` m span, major-bridge width format 2 x 12.775)
+
+- **Severity:** Minor · **Check:** structures-deep-check · **Root cause:** RC-single: Schedule B minor-bridge reconstruction Sr. 19 is entered on a di
+- **Finding:** One row of the Schedule B minor-bridge reconstruction list is entered on a different basis from every other row of its own list. Sr. 19 (S.7.3.1, p.40) is entered with an existing chainage '150+250', a 2x30 = 60 m span and the major-bridge width format 2 x 12.775, while rows 1-18 of the same list follow the minor-bridge format used on p.40 and the major-bridge list on p.41 is the one that uses the 2 x 12.775 format. The row reads as a major-bridge entry pasted into the minor-bridge list, so the minor-bridge reconstruction count and cost basis cannot be relied on until the row is placed in the correct list.
+- **Evidence:**
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 4
+  - 0
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 3
+  - .
+  - 1
+  -  
+  - m
+  - i
+  - n
+  - o
+  - r
+  - -
+  - b
+  - r
+  - i
+  - d
+  - g
+  - e
+  -  
+  - r
+  - e
+  - c
+  - o
+  - n
+  - s
+  - t
+  - r
+  - u
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - l
+  - i
+  - s
+  - t
+  - ,
+  -  
+  - S
+  - r
+  - .
+  -  
+  - 1
+  - 9
+  -  
+  - |
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 4
+  - 0
+  -  
+  - (
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 1
+  - -
+  - 1
+  - 8
+  - )
+  -  
+  - v
+  - s
+  -  
+  - p
+  - .
+  - 4
+  - 1
+  -  
+  - m
+  - a
+  - j
+  - o
+  - r
+  - -
+  - b
+  - r
+  - i
+  - d
+  - g
+  - e
+  -  
+  - l
+  - i
+  - s
+  - t
+- **Rule / logic:** Schedule list internal consistency: every row of a Schedule B structure list must be entered on the list's own basis (chainage type, span format and width format of its own list).
+- **Suggested action:** Confirm Sr. 19's classification and design chainage; move to the major-bridge list or correct its entries. If reclassified, B totals become Minor 25 / Major 6.
+
+#### <a id="f-076"></a>F-076 — Traffic Report Table 7-1 transposes the LCV and Bus VDFs (LCV 6.528 / Bus 0.017)
+
+- **Severity:** Minor · **Check:** traffic-pavement-recomputation · **Root cause:** RC-single: Traffic Report Table 7-1 transposes the LCV and Bus VDFs (LCV 6.
+- **Finding:** Traffic Report Table 7-1 (Calculated Vehicle Damage Factor, printed p.79) transposes two vehicle-class VDFs: it prints LCV 6.528 and Bus 0.017, the reverse of the values derived in the report's own Annexure-V per-type ESAL sheets and restated in Pavement Report Table 3-1 (p.14) and Main Report Table 4-4 (p.17). The error did not propagate - the MSA table uses the correct LCV VDF of 0.02 - but Table 7-1 as printed assigns the bus fleet's damage factor to LCVs and vice versa.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 7
+  - -
+  - 1
+  -  
+  - C
+  - a
+  - l
+  - c
+  - u
+  - l
+  - a
+  - t
+  - e
+  - d
+  -  
+  - V
+  - e
+  - h
+  - i
+  - c
+  - l
+  - e
+  -  
+  - D
+  - a
+  - m
+  - a
+  - g
+  - e
+  -  
+  - F
+  - a
+  - c
+  - t
+  - o
+  - r
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 7
+  - 9
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  - ,
+  -  
+  - V
+  - D
+  - F
+  -  
+  - s
+  - u
+  - m
+  - m
+  - a
+  - r
+  - y
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  - ;
+  -  
+  - p
+  - e
+  - r
+  - -
+  - t
+  - y
+  - p
+  - e
+  -  
+  - E
+  - S
+  - A
+  - L
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  - s
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 3
+  - -
+  - 1
+  -  
+  - S
+  - u
+  - m
+  - m
+  - a
+  - r
+  - y
+  -  
+  - o
+  - f
+  -  
+  - V
+  - e
+  - h
+  - i
+  - c
+  - l
+  - e
+  -  
+  - D
+  - a
+  - m
+  - a
+  - g
+  - e
+  -  
+  - F
+  - a
+  - c
+  - t
+  - o
+  - r
+  - s
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 4
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 4
+  - -
+  - 4
+  -  
+  - V
+  - e
+  - h
+  - i
+  - c
+  - l
+  - e
+  -  
+  - D
+  - a
+  - m
+  - a
+  - g
+  - e
+  -  
+  - F
+  - a
+  - c
+  - t
+  - o
+  - r
+  - s
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 7
+  - )
+- **Rule / logic:** Cross-report factor consistency: a vehicle-class factor (VDF) stated in one report's summary table must equal the value derived in its own annexure and the value restated in the other reports.
+- **Clause reference:** IRC:37-2018 Cl. 4.4 (VDF) (IRC:37 entries primary-verified against the code text in the review pass)
+- **Suggested action:** Correct the transposed VDFs in Traffic Report Table 7-1 to the Annexure-V values (LCV 0.02, Bus 6.528 — as already used in Pavement Report Table 3-1 and Main Report Table 4-4) and re-issue the Traffic Report; the officer should verify Table 7-1 line by line against the Annexure-V per-type ESAL sheets.
+
+#### <a id="f-078"></a>F-078 — Tractor VDFs in the MSA table (4.50 with trailer / 1.50 without) have no axle-load source; they are identical to the classes' PCU factors
+
+- **Severity:** Minor · **Check:** traffic-pavement-recomputation · **Root cause:** RC-single: Tractor VDFs in the MSA table (4.50 with trailer / 1.50 without)
+- **Finding:** Two VDFs used in the MSA computation have no axle-load source. The MSA table header (Traffic Report Table 8-1, printed p.83; also Pavement Report Table 5-1, p.20) uses Tractor VDFs of 4.50 (with trailer) and 1.50 (without trailer), but the axle-load survey (Chapter 7 / Annexure-V) covers neither value, and 4.50 / 1.50 are identical to the tractor classes' adopted PCU factors in Tables 4-3 and 4-5 - a PCU factor appears to have been copied into the VDF row. The materiality is small (tractors contribute approx. 0.032 of 2.03 MSA in 2028, about 1.6%), but the two VDFs are unprovenanced.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 8
+  - -
+  - 1
+  -  
+  - h
+  - e
+  - a
+  - d
+  - e
+  - r
+  -  
+  - V
+  - D
+  - F
+  -  
+  - r
+  - o
+  - w
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 8
+  - 3
+  - )
+  - ;
+  -  
+  - a
+  - l
+  - s
+  - o
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 5
+  - -
+  - 1
+  -  
+  - h
+  - e
+  - a
+  - d
+  - e
+  - r
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 2
+  - 0
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - C
+  - h
+  - a
+  - p
+  - t
+  - e
+  - r
+  -  
+  - 7
+  -  
+  - /
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  -  
+  - (
+  - a
+  - x
+  - l
+  - e
+  - -
+  - l
+  - o
+  - a
+  - d
+  -  
+  - s
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - s
+  - c
+  - o
+  - p
+  - e
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  - s
+  -  
+  - 4
+  - -
+  - 3
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 4
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - 4
+  - -
+  - 5
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 7
+  - )
+  - ,
+  -  
+  - '
+  - A
+  - d
+  - o
+  - p
+  - t
+  - e
+  - d
+  -  
+  - p
+  - a
+  - s
+  - s
+  - e
+  - n
+  - g
+  - e
+  - r
+  -  
+  - c
+  - a
+  - r
+  -  
+  - u
+  - n
+  - i
+  - t
+  - s
+  -  
+  - (
+  - P
+  - C
+  - U
+  - )
+  -  
+  - V
+  - a
+  - l
+  - u
+  - e
+  - '
+  -  
+  - r
+  - o
+  - w
+- **Rule / logic:** Factor provenance: every VDF used in the MSA computation must trace to the axle-load survey; a value identical to the class's PCU factor with no axle-load source is unprovenanced.
+- **Clause reference:** IRC:37-2018 Cl. 4.4 (VDF) (IRC:37 entries primary-verified against the code text in the review pass)
+- **Suggested action:** Provide an axle-load basis for the Tractor VDFs used in Traffic Report Table 8-1 (4.50 with trailer / 1.50 without) — from the Annexure-V survey or a cited IRC source — or replace them with sourced values and restate Table 8-1 and Pavement Report Table 5-1; the adopted VDFs must not simply repeat the classes' PCU factors from Tables 4-3 / 4-5.
+
+#### <a id="f-079"></a>F-079 — Rigid-pavement fatigue tables (7-3 and 8-5): BUC formula labels state x2 for tandem/tridem repetitions but all printed values are x1
+
+- **Severity:** Minor · **Check:** traffic-pavement-recomputation · **Root cause:** RC-single: Rigid-pavement fatigue tables (7-3 and 8-5): BUC formula labels 
+- **Finding:** In the rigid-pavement fatigue tables, the printed values contradict their own formula labels. Tables 7-3 (printed p.42, H = 62,55,569) and 8-5 (printed p.71, H = 6,40,976) of the Pavement Design Report label the BUC (bottom-up cracking) repetitions as x2 for tandem and tridem axles, but every printed value in both tables is computed at x1. Either the labels overstate the repetitions the design actually used, or the values understate them by a factor of two for tandem/tridem axles; the tables as printed do not show which.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 7
+  - -
+  - 3
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - A
+  - x
+  - l
+  - e
+  -  
+  - L
+  - o
+  - a
+  - d
+  -  
+  - R
+  - e
+  - p
+  - e
+  - t
+  - i
+  - t
+  - i
+  - o
+  - n
+  - s
+  -  
+  - f
+  - o
+  - r
+  -  
+  - F
+  - a
+  - t
+  - i
+  - g
+  - u
+  - e
+  -  
+  - A
+  - n
+  - a
+  - l
+  - y
+  - s
+  - i
+  - s
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 4
+  - 2
+  - )
+  - ,
+  -  
+  - H
+  -  
+  - =
+  -  
+  - 6
+  - ,
+  - 2
+  - 5
+  - 5
+  - ,
+  - 5
+  - 6
+  - 9
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 8
+  - -
+  - 5
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 7
+  - 1
+  - )
+  - ,
+  -  
+  - H
+  -  
+  - =
+  -  
+  - 6
+  - 4
+  - 0
+  - ,
+  - 9
+  - 7
+  - 6
+- **Rule / logic:** Table formula-label accuracy: the multiplier stated in a fatigue table's BUC formula label (x2 for tandem/tridem) must match the multiplier actually applied in the printed values (x1).
+- **Suggested action:** Correct the BUC formula labels in Pavement Design Report Tables 7-3 and 8-5 to the factor actually applied (x1) — or, if x2 tandem/tridem repetitions were intended, recompute the repetitions H (6,255,569 and 640,976) and the fatigue analysis with the doubled values and restate both tables.
+
+#### <a id="f-081"></a>F-081 — Service-road design basis inconsistent and underived: flexible design uses 20-year life and an unexplained 20 MSA; rigid design uses 6-year life and the full main-carriageway CVPD
+
+- **Severity:** Minor · **Check:** traffic-pavement-recomputation · **Root cause:** RC-single: Service-road design basis inconsistent and underived: flexible d
+- **Finding:** The service-road pavement is designed on two inconsistent and underived bases. The flexible service-road design (Pavement Report Section 8.1.2, printed p.59) uses a 20-year design life and a design traffic of 20 MSA for which no derivation exists anywhere in the package (no service-road traffic count or MSA computation is presented); the rigid service-road design (Section 8.2.2-I, p.67, and Table 8-4, p.70) uses a 6-year design life and the full main-carriageway CVPD. The same service road is thus designed for 20 years / 20 MSA in one chapter and 6 years / full mainline traffic in another, with neither basis derived.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 8
+  - .
+  - 1
+  - .
+  - 2
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 5
+  - 9
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - S
+  - e
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 8
+  - .
+  - 2
+  - .
+  - 2
+  - -
+  - I
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 6
+  - 7
+  - )
+  -  
+  - a
+  - n
+  - d
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 8
+  - -
+  - 4
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 7
+  - 0
+  - )
+- **Rule / logic:** Design-basis derivation: a pavement design's stated design life and design traffic must be derived from a stated traffic basis and be consistent between the flexible and rigid designs for the same facility.
+- **Clause reference:** IRC:37-2018 Cl. 4.3 (design period) (IRC:37 entries primary-verified against the code text in the review pass)
+- **Suggested action:** State one service-road design basis in the Pavement Design Report and derive it: adopt a single design life and a service-road design traffic (not the full main-carriageway CVPD) in Section 8.1.2 and Section 8.2.2 / Table 8-4, show the derivation of the 20 MSA figure or replace it, and re-check both the flexible and rigid service-road crusts on that basis.
+
+#### <a id="f-083"></a>F-083 — Alignment tabled in the Curve Reports ends at Ch. 172+898.01 - 1.99 m short of the design end chainage 172+900 (total tabled length 56,228.01 m, not 56,230 m)
+
+- **Severity:** Minor · **Check:** alignment-recomputation · **Root cause:** RC-single: Alignment tabled in the Curve Reports ends at Ch. 172+898.01 - 1
+- **Finding:** Element-by-element chainage continuity across all 343 alignment elements is exact (342 of 342 joints: each element's end station equals the next element's start station to the printed 0.01 m), and the alignment starts exactly at Ch. 116+670.00 - but the final element (a Line) ends at Ch. 172+898.01, so the tabled alignment covers 56,228.01 m against the design range 116+670 to 172+900 (56,230 m) stated in Schedule A and the Main Report page headers. This is the apparent source of the Main Report p.26 figures (design length 56.228 km, end chainage 172+898) already flagged in v3 as an Advisory against the Main Report text: the shortfall is in the alignment data itself, not only in the report text.
+- **Evidence:**
+  - C
+  - u
+  - r
+  - v
+  - e
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - s
+  -  
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - -
+  -  
+  - H
+  - C
+  - R
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  -  
+  - 3
+  - 4
+  - 7
+  -  
+  - (
+  - S
+  - r
+  - .
+  -  
+  - N
+  - o
+  - .
+  -  
+  - 3
+  - 4
+  - 3
+  - ,
+  -  
+  - L
+  - i
+  - n
+  - e
+  - ,
+  -  
+  - S
+  - t
+  - a
+  - r
+  - t
+  -  
+  - S
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 1
+  - 7
+  - 2
+  - +
+  - 3
+  - 1
+  - 5
+  - .
+  - 8
+  - 4
+  -  
+  - m
+  - ,
+  -  
+  - E
+  - n
+  - d
+  -  
+  - S
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - 1
+  - 7
+  - 2
+  - +
+  - 8
+  - 9
+  - 8
+  - .
+  - 0
+  - 1
+  -  
+  - m
+  - ,
+  -  
+  - L
+  - e
+  - n
+  - g
+  - t
+  - h
+  -  
+  - 5
+  - 8
+  - 2
+  - .
+  - 1
+  - 7
+  - 2
+  -  
+  - m
+  - )
+  - ;
+  -  
+  - H
+  - C
+  - R
+  -  
+  - D
+  - a
+  - t
+  - a
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - r
+  - o
+  - w
+  -  
+  - 3
+  - 4
+  - 4
+  -  
+  - (
+  - N
+  - o
+  - .
+  -  
+  - 2
+  - 0
+  - 1
+  - ,
+  -  
+  - s
+  - a
+  - m
+  - e
+  -  
+  - s
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  - s
+  - )
+  - ;
+  -  
+  - s
+  - u
+  - m
+  -  
+  - o
+  - f
+  -  
+  - a
+  - l
+  - l
+  -  
+  - 3
+  - 4
+  - 3
+  -  
+  - e
+  - l
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - s
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - s
+  - p
+  - a
+  - n
+  - s
+  -  
+  - =
+  -  
+  - 5
+  - 6
+  - ,
+  - 2
+  - 2
+  - 8
+  - .
+  - 0
+  - 1
+  - 0
+  -  
+  - m
+  - .
+- **Rule / logic:** Alignment chainage closure: the tabled alignment must start and end exactly at the design chainages (116+670 to 172+900) and its element lengths must sum to the design length (56,230 m), with every joint continuous.
+- **Clause reference:** Schedule-A fixes the site by start/end chainages (per clause-map family 8); IRC:SP:84-2019 Section 2, Clause 2.9 Geometric Design
+- **Suggested action:** Correct or extend the final alignment element (Curve Reports, HCR row 347) so the tabled alignment ends at Ch. 172+900.00 and totals 56,230.00 m, matching Schedule A and the Main Report page headers; then correct the Main Report p.26 figures taken from the short table (design length 56.228 km, end chainage 172+898).
+
+#### <a id="f-084"></a>F-084 — e% sheet's per-curve TCS lookup disagrees with the issued TCS Schedule for most curves: 36 of 49 resolved assignments name a TCS type that occurs nowhere within the curve's chainage extent
+
+- **Severity:** Minor · **Check:** alignment-recomputation · **Root cause:** RC-single: e% sheet's per-curve TCS lookup disagrees with the issued TCS Sc
+- **Finding:** The 'e%' working sheet (the workbook's superelevation sheet) assigns each Spiral-Curve-Spiral curve a TCS type and paved width. 22 of its 71 curve lookups already fail (#N/A - counted in v3's workbook-hygiene Advisory). Of the 49 resolved assignments, only 13 name a TCS base type that occurs anywhere within the curve's own chainage extent in the issued TCS Schedule (02-09-2026); 36 name a type absent from the extent (e.g. Curve.19, extent Ch. 122+489-122+739: e% says TCS-7, schedule has only TCS-2; Curve.5, Ch. 118+099-118+377: e% TCS-2, schedule TCS-12; Curve.2, Ch. 117+295-117+595: e% TCS-1, schedule TCS-12). Because the e% sheet's paved-width basis (9 m vs 10 m) follows the TCS type, the superelevation working for these curves rests on a TCS assignment that the issued schedule does not support.
+- **Evidence:**
+  - C
+  - u
+  - r
+  - v
+  - e
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - s
+  -  
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - .
+  - x
+  - l
+  - s
+  - x
+  - ,
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - '
+  - e
+  - %
+  - '
+  -  
+  - (
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 3
+  - -
+  - 7
+  - 3
+  - )
+  -  
+  - v
+  - s
+  -  
+  - T
+  - C
+  - S
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - (
+  - 0
+  - 2
+  - -
+  - 0
+  - 9
+  - -
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - (
+  - 1
+  - 2
+  - 6
+  -  
+  - s
+  - e
+  - g
+  - m
+  - e
+  - n
+  - t
+  - s
+  - ,
+  -  
+  - p
+  - p
+  - .
+  - 1
+  - -
+  - 5
+  - )
+  - .
+  -  
+  - L
+  - o
+  - c
+  - a
+  - t
+  - i
+  - o
+  - n
+  - s
+  - :
+  -  
+  - e
+  - %
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 3
+  - -
+  - 7
+  - 3
+  -  
+  - (
+  - C
+  - u
+  - r
+  - v
+  - e
+  - .
+  - N
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 1
+  - ,
+  -  
+  - T
+  - C
+  - S
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 2
+  - ,
+  -  
+  - P
+  - a
+  - v
+  - e
+  - d
+  -  
+  - c
+  - o
+  - l
+  -  
+  - 3
+  - )
+  - ;
+  -  
+  - c
+  - u
+  - r
+  - v
+  - e
+  -  
+  - e
+  - x
+  - t
+  - e
+  - n
+  - t
+  - s
+  -  
+  - f
+  - r
+  - o
+  - m
+  -  
+  - H
+  - C
+  - R
+  -  
+  - D
+  - a
+  - t
+  - a
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - (
+  - S
+  - t
+  - a
+  - r
+  - t
+  - /
+  - E
+  - n
+  - d
+  -  
+  - S
+  - t
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - b
+  - y
+  -  
+  - c
+  - u
+  - r
+  - v
+  - e
+  -  
+  - N
+  - u
+  - m
+  - b
+  - e
+  - r
+  - )
+  - ;
+  -  
+  - T
+  - C
+  - S
+  -  
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - s
+  - e
+  - g
+  - m
+  - e
+  - n
+  - t
+  - s
+  -  
+  - b
+  - y
+  -  
+  - c
+  - h
+  - a
+  - i
+  - n
+  - a
+  - g
+  - e
+  - .
+  -  
+  - C
+  - o
+  - u
+  - n
+  - t
+  - s
+  -  
+  - -
+  -  
+  - e
+  - %
+  -  
+  - r
+  - o
+  - w
+  - s
+  - :
+  -  
+  - 7
+  - 1
+  -  
+  - |
+  -  
+  - l
+  - o
+  - o
+  - k
+  - u
+  - p
+  - s
+  -  
+  - f
+  - a
+  - i
+  - l
+  - e
+  - d
+  -  
+  - (
+  - #
+  - N
+  - /
+  - A
+  - )
+  - :
+  -  
+  - 2
+  - 2
+  -  
+  - |
+  -  
+  - r
+  - e
+  - s
+  - o
+  - l
+  - v
+  - e
+  - d
+  - :
+  -  
+  - 4
+  - 9
+  -  
+  - |
+  -  
+  - T
+  - C
+  - S
+  -  
+  - t
+  - y
+  - p
+  - e
+  -  
+  - p
+  - r
+  - e
+  - s
+  - e
+  - n
+  - t
+  -  
+  - i
+  - n
+  -  
+  - e
+  - x
+  - t
+  - e
+  - n
+  - t
+  - :
+  -  
+  - 1
+  - 3
+  -  
+  - |
+  -  
+  - T
+  - C
+  - S
+  -  
+  - t
+  - y
+  - p
+  - e
+  -  
+  - a
+  - b
+  - s
+  - e
+  - n
+  - t
+  -  
+  - f
+  - r
+  - o
+  - m
+  -  
+  - e
+  - x
+  - t
+  - e
+  - n
+  - t
+  - :
+  -  
+  - 3
+  - 6
+  - .
+- **Rule / logic:** Working-sheet vs issued-schedule consistency: a TCS type assigned to a curve in a working sheet must occur within that curve's chainage extent in the issued TCS Schedule.
+- **Clause reference:** IRC:SP:84-2019 Section 2, Clause 2.17 Typical Cross-sections and Clause 2.9 Geometric Design (per clause-map)
+- **Suggested action:** Regenerate the 'e%' sheet's TCS assignments from the issued TCS Schedule (02-09-2026) so each curve's TCS type occurs within its own chainage extent, resolve the 22 failed (#N/A) lookups, and re-derive the paved widths and superelevation working for the 36 curves whose assignment changes.
+
+#### <a id="f-085"></a>F-085 — Table 10-1 Grade Separated Structure line stale vs RECAP and its source sheet
+
+- **Severity:** Minor · **Check:** financial-recomputation · **Root cause:** RC-03 Table 10-1 restated on a stale base
+- **Finding:** Table 10-1 overstates the line by Rs.18,48,658.86 (impact Rs. 18,48,658.86).
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - ,
+  -  
+  - p
+  - .
+  - 5
+  - 1
+  - ,
+  -  
+  - S
+  - r
+  - .
+  - 7
+  -  
+  - S
+  - u
+  - b
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - N
+  - o
+  - .
+  -  
+  - 8
+  - :
+  -  
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - e
+  - d
+  -  
+  - S
+  - t
+  - r
+  - u
+  - c
+  - t
+  - u
+  - r
+  - e
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 6
+  - 6
+  - ,
+  - 9
+  - 5
+  - ,
+  - 9
+  - 7
+  - ,
+  - 8
+  - 0
+  - 7
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  -  
+  - C
+  - 1
+  - 0
+  -  
+  - a
+  - n
+  - d
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - C
+  - 1
+  - 0
+  - ,
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - +
+  - '
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - o
+  - r
+  - '
+  - !
+  - F
+  - 4
+  - 0
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 6
+  - 6
+  - ,
+  - 7
+  - 7
+  - ,
+  - 4
+  - 9
+  - ,
+  - 1
+  - 4
+  - 8
+  - .
+  - 1
+  - 4
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - '
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - o
+  - r
+  - '
+  - !
+  - F
+  - 4
+  - 0
+  -  
+  - =
+  -  
+  - S
+  - U
+  - M
+  - (
+  - F
+  - 3
+  - :
+  - F
+  - 3
+  - 8
+  - )
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 6
+  - 6
+  - ,
+  - 7
+  - 7
+  - ,
+  - 4
+  - 9
+  - ,
+  - 1
+  - 4
+  - 8
+  - .
+  - 1
+  - 4
+  -  
+  - |
+  -  
+  - P
+  - A
+  - T
+  - S
+  - C
+  -  
+  - P
+  - P
+  - T
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  -  
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  - -
+  - S
+  - a
+  - g
+  - b
+  - a
+  - r
+  - a
+  -  
+  - (
+  - R
+  - 0
+  - 2
+  - )
+  - .
+  - p
+  - p
+  - t
+  - x
+  -  
+  - —
+  -  
+  - s
+  - l
+  - i
+  - d
+  - e
+  -  
+  - 2
+  - 5
+  - ,
+  -  
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - e
+  - d
+  -  
+  - S
+  - t
+  - r
+  - u
+  - c
+  - t
+  - u
+  - r
+  - e
+- **Rule / logic:** Main Report vs RECAP cross-foot: every Table 10-1 sub-estimate line must equal the RECAP line and its source abstract total; tolerance Rs.1.
+- **Impact:** Rs. 18,48,658.86 — printed Table 10-1 line too high (component of F-035) (confidence: High)
+- **Suggested action:** Correct Main Report Table 10-1 Sr.7 (Grade Separated Structure) to the RECAP / 'Grade Separator'!F40 figure of Rs. 66,77,49,148.14 — reducing the line by Rs. 18,48,658.86 — and re-issue Chapter 10 so Table 10-1 agrees with RECAP (HAM)/(EPC) C10 and the PATSC presentation (slide 25).
+
+#### <a id="f-086"></a>F-086 — Table 10-1 Bus Bay line stale vs RECAP and its source abstract
+
+- **Severity:** Minor · **Check:** financial-recomputation · **Root cause:** RC-03 Table 10-1 restated on a stale base
+- **Finding:** Table 10-1 understates the line by Rs.11,26,670.00 (impact Rs. -1,126,670).
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - ,
+  -  
+  - p
+  - .
+  - 5
+  - 1
+  - ,
+  -  
+  - S
+  - r
+  - .
+  - 1
+  - 7
+  -  
+  - S
+  - u
+  - b
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - N
+  - o
+  - .
+  -  
+  - 1
+  - 7
+  - :
+  -  
+  - B
+  - u
+  - s
+  -  
+  - B
+  - a
+  - y
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 7
+  - 8
+  - ,
+  - 8
+  - 4
+  - ,
+  - 3
+  - 1
+  - 2
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  -  
+  - C
+  - 2
+  - 0
+  -  
+  - a
+  - n
+  - d
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - C
+  - 2
+  - 0
+  - ,
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - +
+  - '
+  - A
+  - b
+  - s
+  - -
+  - B
+  - u
+  - s
+  -  
+  - B
+  - a
+  - y
+  - '
+  - !
+  - F
+  - 1
+  - 3
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 9
+  - 0
+  - ,
+  - 1
+  - 0
+  - ,
+  - 9
+  - 8
+  - 2
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - '
+  - A
+  - b
+  - s
+  - -
+  - B
+  - u
+  - s
+  -  
+  - B
+  - a
+  - y
+  - '
+  - !
+  - F
+  - 1
+  - 3
+  -  
+  - =
+  -  
+  - R
+  - O
+  - U
+  - N
+  - D
+  - U
+  - P
+  - (
+  - F
+  - 1
+  - 1
+  - ,
+  - 0
+  - )
+  - ,
+  -  
+  - F
+  - 1
+  - 1
+  - =
+  - R
+  - s
+  - .
+  -  
+  - 9
+  - 0
+  - ,
+  - 1
+  - 0
+  - ,
+  - 9
+  - 8
+  - 1
+  - .
+  - 0
+  - 2
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 9
+  - 0
+  - ,
+  - 1
+  - 0
+  - ,
+  - 9
+  - 8
+  - 2
+  -  
+  - |
+  -  
+  - P
+  - A
+  - T
+  - S
+  - C
+  -  
+  - P
+  - P
+  - T
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  -  
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  - -
+  - S
+  - a
+  - g
+  - b
+  - a
+  - r
+  - a
+  -  
+  - (
+  - R
+  - 0
+  - 2
+  - )
+  - .
+  - p
+  - p
+  - t
+  - x
+  -  
+  - —
+  -  
+  - s
+  - l
+  - i
+  - d
+  - e
+  -  
+  - 2
+  - 6
+  - ,
+  -  
+  - B
+  - u
+  - s
+  -  
+  - B
+  - a
+  - y
+  - s
+- **Rule / logic:** Main Report vs RECAP cross-foot: every Table 10-1 sub-estimate line must equal the RECAP line and its source abstract total; tolerance Rs.1.
+- **Suggested action:** Correct Main Report Table 10-1 Sr.17 (Bus Bay) to the RECAP / 'Abs-Bus Bay'!F13 figure of Rs. 90,10,982 — increasing the line by Rs. 11,26,670 — and re-issue Chapter 10.
+
+#### <a id="f-087"></a>F-087 — Table 10-1 Junction Development line differs from RECAP and its source abstract
+
+- **Severity:** Minor · **Check:** financial-recomputation · **Root cause:** RC-03 Table 10-1 restated on a stale base
+- **Finding:** Table 10-1 overstates by Rs.5,923.04; real at whole-rupee precision (tolerance Rs.1) but immaterial (impact Rs. 5,923.04).
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - D
+  - r
+  - a
+  - f
+  - t
+  -  
+  - D
+  - P
+  - R
+  -  
+  - (
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - )
+  - -
+  - R
+  - 1
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 1
+  - 0
+  - -
+  - 1
+  - ,
+  -  
+  - p
+  - .
+  - 5
+  - 1
+  - ,
+  -  
+  - S
+  - r
+  - .
+  - 1
+  - 4
+  -  
+  - S
+  - u
+  - b
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - N
+  - o
+  - .
+  -  
+  - 1
+  - 4
+  - :
+  -  
+  - J
+  - u
+  - n
+  - c
+  - t
+  - i
+  - o
+  - n
+  -  
+  - D
+  - e
+  - v
+  - e
+  - l
+  - o
+  - p
+  - m
+  - e
+  - n
+  - t
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 2
+  - ,
+  - 7
+  - 8
+  - ,
+  - 5
+  - 3
+  - ,
+  - 7
+  - 0
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  -  
+  - C
+  - 1
+  - 7
+  -  
+  - a
+  - n
+  - d
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - C
+  - 1
+  - 7
+  - ,
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - +
+  - '
+  - A
+  - b
+  - s
+  - -
+  - J
+  - u
+  - n
+  - c
+  - t
+  - i
+  - o
+  - n
+  - '
+  - !
+  - G
+  - 1
+  - 7
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 2
+  - ,
+  - 7
+  - 8
+  - ,
+  - 4
+  - 7
+  - ,
+  - 7
+  - 8
+  - 2
+  - .
+  - 9
+  - 6
+  -  
+  - |
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - '
+  - A
+  - b
+  - s
+  - -
+  - J
+  - u
+  - n
+  - c
+  - t
+  - i
+  - o
+  - n
+  - '
+  - !
+  - G
+  - 1
+  - 7
+  -  
+  - =
+  -  
+  - G
+  - 1
+  - 6
+  -  
+  - =
+  -  
+  - S
+  - U
+  - M
+  - (
+  - H
+  - 5
+  - :
+  - H
+  - 1
+  - 4
+  - )
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 2
+  - ,
+  - 7
+  - 8
+  - ,
+  - 4
+  - 7
+  - ,
+  - 7
+  - 8
+  - 2
+  - .
+  - 9
+  - 6
+- **Rule / logic:** Main Report vs RECAP cross-foot: every Table 10-1 sub-estimate line must equal the RECAP line and its source abstract total; tolerance Rs.1 at whole-rupee precision.
+- **Suggested action:** Correct Main Report Table 10-1 Sr.14 (Junction Development) to the RECAP / 'Abs-Junction'!G17 figure of Rs. 2,78,47,782.96 and re-issue Chapter 10; the Rs. 5,923.04 difference is immaterial, but Table 10-1 must reproduce RECAP exactly.
+
+#### <a id="f-091"></a>F-091 — TCS Schedule assigns 56,230 m of main carriageway, but the MCW measurement sheets measure only 54,187.45 m — 2,042.55 m (3.63%) is measured in neither MCW sheet
+
+- **Severity:** Minor · **Check:** tcs-schedule · **Root cause:** RC-R5-TCS Schedule assigns 56,230 m of main carriagewa
+- **Finding:** The issued TCS Schedule covers the full design length (126 segments, 56,230 m, Ch. 116+670 to 172+900). Main-carriageway quantities are measured TCS-wise only in Mes-MCW(RE), whose TCS length table totals 54,187.45 m; Mes-MCW(Wid) contains no TCS rows and all-zero quantities, and Abs-MCW(Wid) is likewise all-zero. The unmeasured 2,042.55 m is spread over 12 TCS types (largest: TCS-13A 620 m, TCS-4 307 m, TCS-1 293.50 m, TCS-3 208.05 m). Part of the TCS-13A gap may be flyover deck length measured in the structure sheets; the remaining ~1,422 m over ordinary running types has no explanation visible in the workbook. All measured layer quantities themselves recompute exactly from the Mes blocks to the abstracts (GSB/WMM/DBM/BC verified to within 0.01 cum), so this is a length-coverage gap, not an arithmetic error. The final pass (C2 remainder) quantified the gap layer by layer from the TCS Schedule x Lane Configuration widths: the structure-length share is GSB 6,126.64 cum (Rs. 1,10,97,734 at the item-8 rate, flexible part), WMM 6,520.53 cum (Rs. 1,19,00,750), DBM 1,238.49 cum (Rs. 1,04,58,491), BC 990.79 cum (Rs. 97,80,227), primer coat 26,082.13 sqm (Rs. 9,67,908), tack coat over DBM 24,769.77 sqm (Rs. 2,82,623) and geogrid 26,082.13 sqm (Rs. 39,64,484). The abstracts' net-length basis is a stated convention in the Lane Configuration sheet; what remains unexplained is where the structure-length MCW work is measured.
+- **Evidence:**
+  - TCS Schedule NH-753B (02-09-2026).pdf — whole schedule (126 segments): Independent parse this round: 126 segments totalling 56,230 m; agrees with the deep-check pass Agent 5's independent parse (126 segments, 56,230 m). Per-type totals include TCS-1 19,325 m, TCS-13A 1,060 m, TCS-4 2,140 m. [segments: 126; total_length_m: 56230]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheets 'Mes-MCW(RE)', 'Mes-MCW(Wid)', 'Abs-MCW(Wid)': Mes-MCW(RE) item-1 TCS table re-summed per type totals 54,187.45 m, matching the sheet's own printed total 54,187.45; Mes-MCW(Wid) has 0 TCS rows and all-zero quantities (full-sheet scan, twice); Abs-MCW(Wid) amounts all zero. [gap_m: 2042.55; gap_pct: 3.63; mes_re_total_m: 54187.45; mes_wid_tcs_rows: 0]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — TCS Schedule x 'Lane Configuration' (the final pass C2 theoretical-volume pass): Per-layer structure-length share of the 2,042.55 m gap, theoretical volume at full schedule length minus theoretical volume at net length, priced at Abs-MCW(RE) rates. [gsb_cum: 6126.64; gsb_rs: 11097734; wmm_cum: 6520.53; wmm_rs: 11900750; dbm_cum: 1238.49; dbm_rs: 10458491; bc_cum: 990.79; bc_rs: 9780227; primer_sqm: 26082.13; primer_rs: 967908; tack13_sqm: 24769.77; tack13_rs: 282623; geogrid_sqm: 26082.13; geogrid_rs: 3964484]
+- **Rule / logic:** Quantity recompute (fix-list C2) — TCS schedule length x measurement coverage reconciliation; every scheduled metre should be measured exactly once.
+- **Suggested action:** Reconcile the 2,042.55 m: either extend the Mes-MCW measurement tables to the full TCS Schedule length (per-type gaps listed in the review pass C2 note) or record, per TCS type, where the remaining length is measured (e.g. flyover deck in structure sheets for TCS-13A) — and either populate or delete the all-zero Mes-MCW(Wid) / Abs-MCW(Wid) sheets.
+
+#### <a id="f-094"></a>F-094 — Major bridges counted as 03 (+02 viaducts) in the presentation summary but 05 in Schedule B Section 7.7 and Main Report Table 14-1 — the split comes from Schedule B's own list typing two of its five major bridges as 'Viaduct'
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-R5-Major bridges counted as 03 (+02 viaducts) in th
+- **Finding:** Major bridges are counted two ways in the package. The PATSC presentation's salient-features summary (slide 15) states 'Major Bridges: Total = 03 Nos. (New Construction)' and lists 'Viaduct: 02 Nos.' separately. But Schedule B's own summary (Section 7.7) counts Major Bridge = 05, Main Report Table 14-1 (p.58) states Major Bridges (proposed) = 05, and the presentation's own structure list (slide 18) enumerates five major-bridge rows: 133+100, 133+700, 135+540, 147+970, 160+670 — the same five rows as Schedule B's p.41 major-bridge list. The split originates inside Schedule B itself: in that list the crossing-type column for 133+100 and 133+700 reads 'Viaduct' while the other three read 'Stream', so the deck's summary counted only the three stream crossings as major bridges and the two valley crossings as viaducts, against the schedules' own summary count of five. A committee reading the summary slide and the Schedule B summary side by side gets two different major-bridge counts for the same five structures.
+- **Evidence:**
+  - PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx — slides 15 and 18: Slide 15 features table: 'Major Bridges | Total = 03 Nos. (New Construction)' and 'Viaduct | 02 Nos. (New Construction)'. Slide 18 lists five major-bridge rows (133+100, 133+700, 135+540, 147+970, 160+670) with spans matching Schedule B. [ppt_list_rows: 5; ppt_summary_major: 3; ppt_summary_viaduct: 2]
+  - Schedule B (NH-753B).pdf — p.41 major-bridge list; p.44 Section 7.7 summary: Section 7.7 summary counts Major Bridge = 05 (the deep-check pass verified). The p.41 list has 5 rows; its crossing-type column reads 'Viaduct' for 133+100 (3x30.00) and 133+700 (5x30.00) and 'Stream' for the other three — table extraction this round. [list_rows: 5; summary_major: 5; viaduct_typed_rows: 133+100, 133+700]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — p.58, Table 14-1: Table 14-1 Salient features: 'Major Bridges (Nos.) — Current 01, Proposed 05'. [main_report_major_proposed: 5]
+- **Rule / logic:** Cross-document count consistency (as applied in [F-057](#f-057) / [F-071](#f-071) / [F-072](#f-072)): one structure population, one count, in every summary a reviewer may read.
+- **Suggested action:** Adopt one classification: either count all five Schedule B p.41 structures as major bridges everywhere (PPT summary 'Major Bridges = 05', dropping the separate Viaduct line or footnoting it), or amend Schedule B Section 7.7 and Main Report Table 14-1 to 'Major Bridges 03 + Viaducts 02' — and make the p.41 list's heading match the chosen split.
+
+#### <a id="f-095"></a>F-095 — Pavement Design Report embeds a complete drawing sheet from another project (Pipli-Bhavnagar six-laning, PIU-Bhavnagar) at page 131
+
+- **Severity:** Minor · **Check:** text-consistency · **Root cause:** RC-R5-Pavement Design Report embeds a complete drawing
+- **Finding:** Page 131 of the Pavement Design Report is a complete drawing sheet from a different project. Its title block reads 'REINFORCEMENT DRAWING OF RIGID PAVEMENT' for the project 'Preparation of DPR for Widening of Pipli - Bhavnagar Section: From km. 136/025 to km. 169/328 (Design Chainage km 136/000 to km 169/308) Near Adhelai Village to Bhavnagar to six laning from existing 4 laning in the State of Gujarat', with client 'Project director PIU-Bhavnagar NHAI, Gujarat'. Nothing on the sheet belongs to this project: the NH-753B project runs Netrang-Dediapada-Sagbara (design Ch. 116+670 to 172+900), is a 2-lane to 4-lane upgradation (not six-laning), and its implementing unit per the Main Report is PIU Ekta Nagar. The word 'Pipli' occurs nowhere else in the report (verified by full-text search), so this is a single foreign sheet bound into the report's drawing annexure — the rigid-pavement reinforcement details a reviewer would take from it are another project's details.
+- **Evidence:**
+  - NH 753B - Pavement Design Report.pdf — page 131 (drawing annexure), title block: Title block as extracted: project 'Widening of Pipli - Bhavnagar-Section: From km. 136/025 to km. 169/328 ... Near Adhelai Village to Bhavnagar to six laning from existing 4 laning'; client 'Project director PIU-Bhavnagar NHAI, Gujarat'; drawing title 'REINFORCEMENT DRAWING OF RIGID PAVEMENT', Rev R1, drawn/checked initials JD/KP/RB. Full-text search: 'Pipli' occurs on this page only in the entire 133-page report. [drawing_project: Pipli-Bhavnagar six-laning, km 136/025 to 169/328; pipli_occurrences_in_report: 1; this_project: NH-753B Netrang-Dediapada-Sagbara, 2-lane to 4-lane, PIU Ekta Nagar]
+- **Rule / logic:** Template carry-over detection (fix-list C7; same family as [F-052](#f-052) 'Assam' regression passage and [F-058](#f-058) foreign title slide).
+- **Suggested action:** Remove the Pipli-Bhavnagar sheet from the Pavement Design Report annexure and insert this project's own rigid-pavement reinforcement drawing (or state that the standard drawing is adopted by reference); check the remaining annexure sheets' title blocks for the same carry-over before resubmission.
+
+#### <a id="f-098"></a>F-098 — Abs-MCW(RE) item 11 (tack coat) is measured on the full TCS Schedule length while every sibling MCW layer uses the net (structure-excluded) length — 26,082.13 sqm / Rs 3,64,628 extra
+
+- **Severity:** Minor · **Check:** quantity-recompute · **Root cause:** RC-R6-03 MCW tack coat measured on a different length basis than sibling layers
+- **Finding:** All flexible MCW layers in Mes-MCW(RE) are measured on the Lane Configuration net length (schedule length minus structure length, total 54,187.45 m): the schedule-only theoretical volumes at net length reproduce the WMM, DBM, BC, primer-coat and item-13 tack-coat abstracts exactly (0.00%). Item 11 (tack coat over WMM) alone is measured at the full schedule length for all 17 flexible types (its theoretical volume at full length, 1,073,093.20 sqm, equals the abstract exactly), booking tack coat over 2,042.55 m of structure length where the underlying WMM itself is not measured. Excess over the net-length basis used by its sibling items: 26,082.13 sqm x Rs 13.98 = Rs 3,64,628. Verified twice: (1) theoretical recompute from the TCS Schedule x Lane Configuration widths at both length bases; (2) the Mes item 11 TCS-row lengths re-summed per type equal the full schedule lengths (e.g. TCS-1 19,325 m) while items 9/10/12/13 rows equal the net lengths (TCS-1 19,031.50 m).
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheets 'Mes-MCW(RE)' item 11 vs items 9/10/12/13; 'Abs-MCW(RE)' item 11: Item 11 TCS rows use full schedule lengths; sibling layer items use net lengths. Abstract item 11 = 1,073,093.20 sqm = full-length theoretical; net-length theoretical = 1,047,011.07 sqm (the primer-coat abstract). [excess_sqm: 26082.13; excess_amount_rs: 364628]
+- **Rule / logic:** Quantity recompute (fix-list C2 remainder) — consistent measurement basis across layers; severity per the review pass D4 rubric: localised inconsistency < Rs 10 lakh = Minor.
+- **Impact:** Rs. 3,64,628 — printed quantity too high vs the net-length basis of sibling layers (confidence: High)
+- **Suggested action:** Re-measure item 11 on the same net-length basis as items 10/13, or record why tack coat is payable over structure length where WMM is not.
+
+### 7.4 Advisory (34)
+
+#### <a id="f-001"></a>F-001 — Supporting document not found in the sample package: Structure (GAD) drawings for bridges / grade separators
+
+- **Severity:** Advisory · **Check:** completeness · **Root cause:** RC-12 Package documents missing from the sample
+- **Finding:** No file in the sample package provided for this review matches Structure (GAD) drawings for bridges / grade separators. This is recorded as an observation on the sample package; a full DPR submission is expected to contain it (or a reference to where it is filed). Related: [F-064](#f-064) - the hidden duplicate sheet 'Grade Seperator' inside the estimate workbook carries a Rs. 415.70 crore grade-separator total against the live sheet's Rs. 66.77 crore; the absent Structure (GAD) drawings are the documents against which the correct structure scope would be checked.
+- **Evidence:**
+  - (package inventory) — whole package: Cost Estimate - Road works (R4) (15.09.2026).xlsx; Curve Reports NH-753B.xlsx; NH 753B - Pavement Design Report.pdf; NH 753B - Plan & Profile.pdf; NH 753B Draft DPR (Main Report)-R1.pdf; NH 753B TCS -02-09-2026.pdf; NH 753B Traffic Survey Report.pdf; NH-753B Alignment R11.kmz; Netrang Road Furniture Drawing.pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx; Schedule A (NH-753B).pdf; Schedule B (NH-753B).pdf; Schedule C (NH-753B).pdf; Schedule D (NH-753B).pdf; TCS Schedule NH-753B (02-09-2026).pdf [missing_component: Structure (GAD) drawings for bridges / grade separators]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Clause reference:** IRC:SP:19-2001 §2.2 (DPR completeness checklist; §1.4 — the DPR as the basis of sanction); MoRTH DPR Guidelines circular No. H-39011/30/2015-P&P(Pt-I) dated 12.03.2019
+- **Suggested action:** Confirm whether the Structure (GAD) drawings for bridges / grade separators forms part of the full DPR and include it in the submission index.
+
+#### <a id="f-002"></a>F-002 — Supporting document not found in the sample package: Environmental clearance / EIA documentation
+
+- **Severity:** Advisory · **Check:** completeness · **Root cause:** RC-12 Package documents missing from the sample
+- **Finding:** No file in the sample package provided for this review matches Environmental clearance / EIA documentation. This is recorded as an observation on the sample package; a full DPR submission is expected to contain it (or a reference to where it is filed).
+- **Evidence:**
+  - (package inventory) — whole package: Cost Estimate - Road works (R4) (15.09.2026).xlsx; Curve Reports NH-753B.xlsx; NH 753B - Pavement Design Report.pdf; NH 753B - Plan & Profile.pdf; NH 753B Draft DPR (Main Report)-R1.pdf; NH 753B TCS -02-09-2026.pdf; NH 753B Traffic Survey Report.pdf; NH-753B Alignment R11.kmz; Netrang Road Furniture Drawing.pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx; Schedule A (NH-753B).pdf; Schedule B (NH-753B).pdf; Schedule C (NH-753B).pdf; Schedule D (NH-753B).pdf; TCS Schedule NH-753B (02-09-2026).pdf [missing_component: Environmental clearance / EIA documentation]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Clause reference:** IRC:SP:19-2001 §2.2 (DPR completeness checklist; §1.4 — the DPR as the basis of sanction); MoRTH DPR Guidelines circular No. H-39011/30/2015-P&P(Pt-I) dated 12.03.2019
+- **Suggested action:** Confirm whether the Environmental clearance / EIA documentation forms part of the full DPR and include it in the submission index.
+
+#### <a id="f-003"></a>F-003 — Supporting document not found in the sample package: Land acquisition plan / LA schedules
+
+- **Severity:** Advisory · **Check:** completeness · **Root cause:** RC-12 Package documents missing from the sample
+- **Finding:** No file in the sample package provided for this review matches Land acquisition plan / LA schedules. This is recorded as an observation on the sample package; a full DPR submission is expected to contain it (or a reference to where it is filed). Related: [F-070](#f-070) - Rs. 87.82 crore of the (E) pre-construction block (Forest Clearance Rs. 35.13 crore and Land Acquisition Rs. 52.69 crore) is carried by the hidden 'Forest-LA' sheet; the absent land-acquisition plan is the document against which the LA figure would be verified.
+- **Evidence:**
+  - (package inventory) — whole package: Cost Estimate - Road works (R4) (15.09.2026).xlsx; Curve Reports NH-753B.xlsx; NH 753B - Pavement Design Report.pdf; NH 753B - Plan & Profile.pdf; NH 753B Draft DPR (Main Report)-R1.pdf; NH 753B TCS -02-09-2026.pdf; NH 753B Traffic Survey Report.pdf; NH-753B Alignment R11.kmz; Netrang Road Furniture Drawing.pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx; Schedule A (NH-753B).pdf; Schedule B (NH-753B).pdf; Schedule C (NH-753B).pdf; Schedule D (NH-753B).pdf; TCS Schedule NH-753B (02-09-2026).pdf [missing_component: Land acquisition plan / LA schedules]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Clause reference:** IRC:SP:19-2001 §2.2 (DPR completeness checklist; §1.4 — the DPR as the basis of sanction); MoRTH DPR Guidelines circular No. H-39011/30/2015-P&P(Pt-I) dated 12.03.2019
+- **Suggested action:** Confirm whether the Land acquisition plan / LA schedules forms part of the full DPR and include it in the submission index.
+
+#### <a id="f-004"></a>F-004 — Supporting document not found in the sample package: Geotechnical / soil investigation report
+
+- **Severity:** Advisory · **Check:** completeness · **Root cause:** RC-12 Package documents missing from the sample
+- **Finding:** No file in the sample package provided for this review matches Geotechnical / soil investigation report. This is recorded as an observation on the sample package; a full DPR submission is expected to contain it (or a reference to where it is filed).
+- **Evidence:**
+  - (package inventory) — whole package: Cost Estimate - Road works (R4) (15.09.2026).xlsx; Curve Reports NH-753B.xlsx; NH 753B - Pavement Design Report.pdf; NH 753B - Plan & Profile.pdf; NH 753B Draft DPR (Main Report)-R1.pdf; NH 753B TCS -02-09-2026.pdf; NH 753B Traffic Survey Report.pdf; NH-753B Alignment R11.kmz; Netrang Road Furniture Drawing.pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx; Schedule A (NH-753B).pdf; Schedule B (NH-753B).pdf; Schedule C (NH-753B).pdf; Schedule D (NH-753B).pdf; TCS Schedule NH-753B (02-09-2026).pdf [missing_component: Geotechnical / soil investigation report]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Clause reference:** IRC:SP:19-2001 §2.2 (DPR completeness checklist; §1.4 — the DPR as the basis of sanction); MoRTH DPR Guidelines circular No. H-39011/30/2015-P&P(Pt-I) dated 12.03.2019
+- **Suggested action:** Confirm whether the Geotechnical / soil investigation report forms part of the full DPR and include it in the submission index.
+
+#### <a id="f-005"></a>F-005 — Supporting document not found in the sample package: Utility shifting plan
+
+- **Severity:** Advisory · **Check:** completeness · **Root cause:** RC-12 Package documents missing from the sample
+- **Finding:** No file in the sample package provided for this review matches Utility shifting plan. This is recorded as an observation on the sample package; a full DPR submission is expected to contain it (or a reference to where it is filed). Related: [F-063](#f-063) - the utility-shifting provision that a utility plan would substantiate is booked in RECAP from a hard-coded Rs. 50 crore (Rs. 42.37 crore excl. GST) against the workbook UTILITY sheet's own Rs. 10 crore total; the absent utility-shifting plan is the document that would settle which figure is right.
+- **Evidence:**
+  - (package inventory) — whole package: Cost Estimate - Road works (R4) (15.09.2026).xlsx; Curve Reports NH-753B.xlsx; NH 753B - Pavement Design Report.pdf; NH 753B - Plan & Profile.pdf; NH 753B Draft DPR (Main Report)-R1.pdf; NH 753B TCS -02-09-2026.pdf; NH 753B Traffic Survey Report.pdf; NH-753B Alignment R11.kmz; Netrang Road Furniture Drawing.pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx; Schedule A (NH-753B).pdf; Schedule B (NH-753B).pdf; Schedule C (NH-753B).pdf; Schedule D (NH-753B).pdf; TCS Schedule NH-753B (02-09-2026).pdf [missing_component: Utility shifting plan]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Clause reference:** IRC:SP:19-2001 §2.2 (DPR completeness checklist; §1.4 — the DPR as the basis of sanction); MoRTH DPR Guidelines circular No. H-39011/30/2015-P&P(Pt-I) dated 12.03.2019
+- **Suggested action:** Confirm whether the Utility shifting plan forms part of the full DPR and include it in the submission index.
+
+#### <a id="f-006"></a>F-006 — Estimate workbook's 'TCS Schedule' sheet does not match the issued TCS Schedule
+
+- **Severity:** Advisory · **Check:** boq-drawing-reconciliation · **Root cause:** RC-single: Estimate workbook's 'TCS Schedule' sheet does not match the issu
+- **Finding:** The cost-estimate workbook contains a sheet titled 'TCS Schedule' with 53 segments covering chainage 136,100 to 170,823 (total 34,723 m; types: Retained, TCS-1, TCS-2, TCS-2A, TCS-3, TCS-4, TCS-5, TCS-6), and 35 of its segment descriptions refer to 6-lane widening. The issued TCS Schedule PDF covers the full design range 116,670 to 172,900 (total 56,230 m) for this 4-lane project with types TCS-1, TCS-10, TCS-11A, TCS-11B, TCS-12, TCS-13A, TCS-13B, TCS-2, TCS-3, TCS-4, TCS-5, TCS-6, TCS-7A, TCS-7B, TCS-8A, TCS-8B, TCS-8C, TCS-9A, TCS-9B. The workbook sheet therefore does not describe this project's issued schedule. No direct quantity impact was traced: the measurement sheets' formulas reference the 'Lane Configuration' sheet (10 sheets), not this sheet (0 sheets); the sheet is referenced by the 'Normative' cost-comparison sheet.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'TCS Schedule': segment rows, chainage span, type set [segments: 53; span_from_m: 136100.0; span_to_m: 170823.0; total_m: 34723.0; six_lane_description_rows: 35]
+  - TCS Schedule NH-753B (02-09-2026).pdf — TCS schedule table (all segments): issued schedule coverage [segments: 126; span_from_m: 116670.0; span_to_m: 172900.0; total_m: 56230.0]
+- **Rule / logic:** BOQ-drawing quantity reconciliation (proposal Check 2).
+- **Clause reference:** IRC:SP:84-2019 §2.17 (TCS geometry from which quantities derive); MoRTH Specifications for Road & Bridge Works (5th Revision) Cl. 305.8 (measurement from cross-sections)
+- **Suggested action:** Remove or replace the stale 'TCS Schedule' sheet in the estimate workbook so the workbook contains only this project's issued schedule.
+
+#### <a id="f-008"></a>F-008 — RECAP Sub Estimate No. 8 has no supporting sheet in the workbook
+
+- **Severity:** Advisory · **Check:** recap-consistency · **Root cause:** RC-15 HAM/EPC twin restatements of one defect
+- **Finding:** RECAP (HAM) carries Rs. 66,77,49,148.14 for Sub Estimate No. 8 (Sub Estimate No. 8 : Grade Separated Structure), but no sheet in the workbook declares that sub-estimate number in its title, so the amount cannot be traced to a supporting abstract or summary sheet.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (HAM)', row 10: Sub Estimate No. 8 : Grade Separated Structure [recap_amount: 667749148.14]
+- **Rule / logic:** BOQ-estimate consistency (proposal Check 4).
+- **Suggested action:** Add or identify the supporting sheet for Sub Estimate No. 8.
+
+#### <a id="f-009"></a>F-009 — Total Project Cost equals C+D+E, not the labelled B+C+D+E — RECAP (HAM)
+
+- **Severity:** Advisory · **Check:** recap-consistency · **Root cause:** RC-10 RECAP total label does not match its formula chain
+- **Finding:** Label-only defect (restated in the review pass after formula-level verification of RECAP (HAM)). The final row is labelled 'Total Project Cost (B+C+D+E)', and the amount printed, Rs. 12,52,58,10,372.64, equals C+D+E in the sheet's lettering. The deep-check pass read this as (B) being either double-counted in the label or missing from the total. The formulas settle it: neither is the case. Row (C)'s label reads '(A+ii+iii+iv)', but its formula is `=+C32+C33+C34+C31`, whose fourth term C31 is (B) itself; so (C) as computed already contains (B), and (C) - (B) = Rs. 72,72,39,121.81 is exactly ii (Rs. 8,40,35,326.82, 1% of (A)) + iii Financing (Rs. 8,29,58,357.05) + iv IDC (Rs. 56,02,45,437.94). The printed Total Project Cost is therefore arithmetically correct; only the (C) label under-describes its own formula. (The separate understatement of Rs. 4,09,27,800.66 through the financing-base error is [F-036](#f-036) in v4.1 numbering, unaffected.) Severity is Advisory, consistent with the EPC twin (v4.1 [F-090](#f-090)), which shows the same label-only pattern.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (HAM)', row 45: Total Project Cost (B+C+D+E): [stated_final: 12525810372.642488; labelled_formula: B+C+D+E; labelled_sum: 22441978937.59501; equals: C+D+E]
+- **Rule / logic:** Estimate arithmetic (proposal Check 3).
+- **Impact:** Rs. 0 — none (confidence: High)
+- **Suggested action:** Correct the label or the total so the final project cost is unambiguous.
+
+#### <a id="f-011"></a>F-011 — RECAP Sub Estimate No. 8 has no supporting sheet in the workbook
+
+- **Severity:** Advisory · **Check:** recap-consistency · **Root cause:** RC-15 HAM/EPC twin restatements of one defect
+- **Finding:** RECAP (EPC) carries Rs. 66,77,49,148.14 for Sub Estimate No. 8 (Sub Estimate No. 8 : Grade Separated Structure), but no sheet in the workbook declares that sub-estimate number in its title, so the amount cannot be traced to a supporting abstract or summary sheet.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (EPC)', row 10: Sub Estimate No. 8 : Grade Separated Structure [recap_amount: 667749148.14]
+- **Rule / logic:** BOQ-estimate consistency (proposal Check 4).
+- **Suggested action:** Add or identify the supporting sheet for Sub Estimate No. 8.
+
+#### <a id="f-021"></a>F-021 — Spreadsheet error values in supporting sheets of Cost Estimate - Road works (R4) (15.09.2026).xlsx
+
+- **Severity:** Advisory · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** 1193 error-value cell(s) across supporting sheets: CD Works (132), Ch. Retaining wall (137), Crash Barrier Qty (44), Fill Volume Quantity (39), Grade Seperator (7), IMS (14), MEAS. OF FURNITURE (264), MES Light (38), MES Retaining wall (23), MES Sesa Retaining wall (1), MES Toe Wall (1), Major Bridge (1), Mes-RE Wall (6), Mes-SR(RE) (4), Mes-SR(Wid) (145), Mes-Toll (18), Minor Bridge (20), Minor Bridge (2) (20), Net Cut Fill Volume. (21), Normative (84), Railway Structures (4), Retaining Wall Standard Dim. (1), Standard Retaining wall Qty (1), Std Qty BR wall (1), Summ-Junction (140), Summary Str. (1), UTILITY (26). These do not feed the cost totals directly but indicate broken formulas in the submitted workbooks.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — supporting sheets: CD Works (132), Ch. Retaining wall (137), Crash Barrier Qty (44), Fill Volume Quantity (39), Grade Seperator (7), IMS (14), MEAS. OF FURNITURE (264), MES Light (38), MES Retaining wall (23), MES Sesa Retaining wall (1), MES Toe Wall (1), Major Bridge (1), Mes-RE Wall (6), Mes-SR(RE) (4), Mes-SR(Wid) (145), Mes-Toll (18), Minor Bridge (20), Minor Bridge (2) (20), Net Cut Fill Volume. (21), Normative (84), Railway Structures (4), Retaining Wall Standard Dim. (1), Standard Retaining wall Qty (1), Std Qty BR wall (1), Summ-Junction (140), Summary Str. (1), UTILITY (26) [error_cells: 1193]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in the named workbook; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair or clear the broken formulas before submission.
+
+#### <a id="f-022"></a>F-022 — Spreadsheet error values in supporting sheets of Curve Reports NH-753B.xlsx
+
+- **Severity:** Advisory · **Check:** workbook-hygiene · **Root cause:** RC-13 Spreadsheet error values left in cost sheets
+- **Finding:** 52 error-value cell(s) across supporting sheets: REF1 (29), e% (23). These do not feed the cost totals directly but indicate broken formulas in the submitted workbooks.
+- **Evidence:**
+  - Curve Reports NH-753B.xlsx — supporting sheets: REF1 (29), e% (23) [error_cells: 52]
+- **Rule / logic:** Workbook integrity: no spreadsheet error value (#VALUE!, #REF!, #DIV/0!, #N/A) may remain in the named workbook; every error cell must be resolved to a computed value or a stated blank.
+- **Suggested action:** Repair or clear the broken formulas before submission.
+
+#### <a id="f-028"></a>F-028 — RECAP sub-estimate numbering skips No. 7 — RECAP (HAM)
+
+- **Severity:** Advisory · **Check:** workbook-hygiene · **Root cause:** RC-15 HAM/EPC twin restatements of one defect
+- **Finding:** The RECAP sheet 'RECAP (HAM)' lists sub-estimates 1–17 but has no line for No. 7. Either a sub-estimate was dropped or the numbering was not updated after a revision.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (HAM)': sub-estimate lines [missing_numbers: 7]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Suggested action:** Confirm whether the missing sub-estimate number is intentional and document it.
+
+#### <a id="f-029"></a>F-029 — RECAP sub-estimate numbering skips No. 7 — RECAP (EPC)
+
+- **Severity:** Advisory · **Check:** workbook-hygiene · **Root cause:** RC-15 HAM/EPC twin restatements of one defect
+- **Finding:** The RECAP sheet 'RECAP (EPC)' lists sub-estimates 1–17 but has no line for No. 7. Either a sub-estimate was dropped or the numbering was not updated after a revision.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'RECAP (EPC)': sub-estimate lines [missing_numbers: 7]
+- **Rule / logic:** Mandatory document completeness (proposal Check 1).
+- **Suggested action:** Confirm whether the missing sub-estimate number is intentional and document it.
+
+#### <a id="f-030"></a>F-030 — 52 vertical curves with K below the commonly used IRC design-table minima — grouped by curve type and design speed (crest/sag x 80/100 km/h)
+
+- **Severity:** Advisory · **Check:** alignment-validation · **Root cause:** RC-single: 52 vertical curves with K below the commonly used IRC design-tab
+- **Finding:** Grouped finding (v4.1 consolidation of the four alignment-validation advisories, v4 #030-#033), restated on the single K basis adopted in the review pass and used identically in [F-083](#f-083): SSD from 0.278\*V\*t + V^2/(254\*f) (t = 2.5 s; f = 0.36 at 80, 0.35 at 100) - SSD 125.59 m / 181.99 m; crest judged on ISD (K-min 75.11 at 80 km/h, 157.71 at 100 km/h), sag on the headlight criterion (K-min 26.81 at 80 km/h, 42.17 at 100 km/h). At the design speeds stated in the 'Profile Check' sheet of Curve Reports NH-753B.xlsx, 63 vertical curves fall below these minima: 15 crest curves at 80 km/h (all K = 70.4); 31 crest curves at 100 km/h; no sag curves at 80 km/h (the nine previously listed at K = 27.9-29.834 pass the derived minimum of 26.81); and 17 sag curves at 100 km/h. This restatement replaces the earlier mixed thresholds (crest 77 / 135, sag 30 / 51): the sag@100 threshold of 51 used earlier is traceable to neither the workbook's own 'K Values' table (41.5) nor the SSD formula (42.17) and is withdrawn. Which minimum governs a given PVI still depends on its design speed, and the workbook's sheets disagree on the design speed for 29 PVIs - that internal contradiction is the separate Major finding [F-083](#f-083); the 10 crest PVIs 52, 68, 80, 82, 96, 106, 112, 116, 118, 122 appear in both findings for that reason.
+- **Evidence:**
+  - Curve Reports NH-753B.xlsx — sheet 'Profile Check': crest curves below adopted ISD K-min 75.11 at 80 km/h [count: 15; indicative_min_k: 77.0; pvis: 14, 16, 18, 24, 28, 30, 36, 54, 56, 58, 60, 70, 72, 128, 130; adopted_min_k: 75.11; basis: ISD (the review pass adopted)]
+  - Curve Reports NH-753B.xlsx — sheet 'Profile Check': crest curves below adopted ISD K-min 157.71 at 100 km/h [count: 31; indicative_min_k: 135.0; pvis: 2, 20, 26, 32, 34, 39, 41, 44, 46, 52, 68, 76, 78, 80, 82, 88, 90, 92, 94, 96, 98, 100, 102, 104, 106, 112, 114, 116, 118, 120, 122; adopted_min_k: 157.71; basis: ISD (the review pass adopted)]
+  - Curve Reports NH-753B.xlsx — sheet 'Profile Check': sag curves below adopted headlight K-min 42.17 at 100 km/h [count: 17; indicative_min_k: 51.0; pvis: 25, 27, 31, 53, 79, 81, 89, 97, 99, 103, 105, 111, 113, 117, 119, 121, 125; adopted_min_k: 42.17; basis: headlight/SSD (the review pass adopted)]
+- **Rule / logic:** Standards / design-parameter validation (indicative IRC design-table K values).
+- **Clause reference:** IRC:SP:84-2019 §2.9 (Geometric Design)
+- **Suggested action:** Verify each listed PVI against the current IRC code and the design-exception register, if any — once the governing design speed per PVI is settled (see [F-083](#f-083)), record a design exception for every curve that remains below the minimum for its governing speed, or revise the vertical geometry for those PVIs.
+
+#### <a id="f-031"></a>F-031 — Main Report states a design length / end chainage differing from the design chainage range
+
+- **Severity:** Advisory · **Check:** headline-parameter-sweep · **Root cause:** RC-single: Main Report states a design length / end chainage differing from
+- **Finding:** The design chainage range is 116,670 to 172,900 (56.230 km), as stated in Schedule A's header and in the Main Report's own page headers. The Main Report nevertheless states a design length of 56.228 km (p.26) and an end chainage of 172+898 (p.26) in its proposed-alignment table — a 2 m shortfall against the design range. The difference is small but the design length is the basis of every per-kilometre figure in the DPR.
+- **Evidence:**
+  - Schedule A (NH-753B).pdf — page 1, project header: design chainage range stated in the schedule header [design_from_m: 116670.0; design_to_m: 172900.0; design_length_km: 56.23]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 26: stated design length 56.228 km [stated_km: 56.228]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — page 26: end chainage stated as 172+898 [stated_end_chainage: 172+898]
+- **Rule / logic:** Cross-document consistency of headline figures (proposal Checks 5/6).
+- **Clause reference:** IRC:SP:19-2001 §1.4 (section-level anchor — the DPR is the basis of technical, administrative and financial sanction; no single headline-consistency clause exists)
+- **Suggested action:** Correct the Main Report's stated design length and end chainage to the design chainage range, or record the reason for the 2 m difference.
+
+#### <a id="f-034"></a>F-034 — No signature block detectable in text layer — 9 of the 11 fully text-extracted documents (grouped)
+
+- **Severity:** Advisory · **Check:** signature-seal-detection · **Root cause:** RC-single: No signature block detectable in text layer — 9 of the 11 fully 
+- **Finding:** Grouped finding (v4.1 consolidation of the nine per-document signature advisories, v4 #040–#048). The text layer of each of the 9 documents listed in the evidence was searched on every page (509 pages in total); no 'signed' / signature / seal / signatory marker was found in any of them, and none of the 9 PDFs carries an embedded digital signature. A scanned ink signature or rubber stamp is an image and would not appear in a text layer, so this is a verification prompt, not an assertion that the signed originals lack signatures. The check raised no prompt for the remaining fully-extracted documents in the package. A the review pass raster check of each document's last page (approx. 100 dpi; ink/stamp heuristic on the bottom third) likewise found no ink cluster consistent with a scanned signature or stamp, and a PyMuPDF form/signature-field inspection confirmed none of the 9 PDFs carries an AcroForm signature field; the heuristic cannot exclude a signature on an inner page or a separate sign-off sheet, so this remains a verification prompt, not an assertion that the signed originals lack signatures.
+- **Evidence:**
+  - NH 753B - Pavement Design Report.pdf — whole document (text layer): text layer of all 133 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 133; signature_markers_found: 0; digital_signature: False]
+  - NH 753B Draft DPR (Main Report)-R1.pdf — whole document (text layer): text layer of all 77 pages searched; no signature markers found; no embedded digital signature in the PDF; document is the Draft DPR (R1) [pages: 77; signature_markers_found: 0; digital_signature: False]
+  - NH 753B TCS -02-09-2026.pdf — whole document (text layer): text layer of all 20 pages searched; no signature markers found; no embedded digital signature in the PDF; drawing title blocks carry typed drawn-by / checked-by / designed-by initials only [pages: 20; signature_markers_found: 0; digital_signature: False]
+  - NH 753B Traffic Survey Report.pdf — whole document (text layer): text layer of all 158 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 158; signature_markers_found: 0; digital_signature: False]
+  - Schedule A (NH-753B).pdf — whole document (text layer): text layer of all 19 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 19; signature_markers_found: 0; digital_signature: False]
+  - Schedule B (NH-753B).pdf — whole document (text layer): text layer of all 61 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 61; signature_markers_found: 0; digital_signature: False]
+  - Schedule C (NH-753B).pdf — whole document (text layer): text layer of all 24 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 24; signature_markers_found: 0; digital_signature: False]
+  - Schedule D (NH-753B).pdf — whole document (text layer): text layer of all 12 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 12; signature_markers_found: 0; digital_signature: False]
+  - TCS Schedule NH-753B (02-09-2026).pdf — whole document (text layer): text layer of all 5 pages searched; no signature markers found; no embedded digital signature in the PDF [pages: 5; signature_markers_found: 0; digital_signature: False]
+- **Rule / logic:** Signature / approval-block detection (proposal Check 9).
+- **Suggested action:** For each of the 9 documents listed in the evidence, verify the signed original for the consultant's / authority's signature and seal; where the submitted copy is a draft (the Main Report is marked R1), obtain the signed final version for the appraisal record. One consolidated compliance reply covering all 9 documents is sufficient.
+
+#### <a id="f-044"></a>F-044 — Mes-SR(RE) measurement block is dimensioned but carried as zero and never reaches the abstract
+
+- **Severity:** Advisory · **Check:** deep-sweep · **Root cause:** RC-single: Mes-SR(RE) measurement block is dimensioned but carried as zero 
+- **Finding:** Sheet 'Mes-SR(RE)' rows from 109 carry an item (serial 8) — 'Supplying & laying of filtering nonwoven Geotextile for use between two differen' — whose dimension rows have blank quantity cells and whose Total/Say is 0, although the fully-dimensioned rows alone measure 65,776 units at the sheet's own dimensions. The paired abstract 'Abs-SR(RE)' contains no item matching this description, so the measured quantity is priced nowhere.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'Mes-SR(RE)', row 109: Supplying & laying of filtering nonwoven Geotextile for use between two different fills in [serial: 8.0; say: 0; measured_from_dimensions: 65776.0]
+  - Cost Estimate workbook — sheet 'Abs-SR(RE)': no matching item in the abstract
+- **Rule / logic:** Measurement-to-abstract trace.
+- **Suggested action:** Either compute and carry the measured quantity into the abstract or delete the dead measurement block and record the item as not required.
+
+#### <a id="f-045"></a>F-045 — Mes-Junction: duplicate item serials and measurement-block defects
+
+- **Severity:** Advisory · **Check:** deep-sweep · **Root cause:** RC-single: Mes-Junction: duplicate item serials and measurement-block defec
+- **Finding:** In measurement sheet 'Mes-Junction', serial 3 heads 2 blocks, serial 5 heads 2 blocks; the sheet also contains block(s) with no Total/Say at all (serial 4) and a block with two identical 'Say' rows. Quantities reconcile with the paired abstract when matched by description, but the measurement sheet's numbering does not — item references by serial are ambiguous.
+- **Evidence:**
+  - Cost Estimate workbook — sheet 'Mes-Junction': block serials as extracted [duplicate_serials: 3: 2; 5: 2; blank_blocks: 4.0; duplicated_say_blocks: 5.0]
+- **Rule / logic:** Measurement-sheet hygiene.
+- **Suggested action:** Renumber the measurement blocks uniquely; remove the blank duplicate block and the duplicated Say row.
+
+#### <a id="f-054"></a>F-054 — TCS-8C is described inconsistently between the TCS schedule, the drawing title block and the Main Report
+
+- **Severity:** Advisory · **Check:** text-consistency · **Root cause:** RC-16 TCS type described inconsistently across documents
+- **Finding:** For TCS-8C the sources disagree: slip_side: schedule says LHS, drawing says BOTH, main says RHS. The schedule is what the chainage-wise TCS assignment and the estimate follow, so a drawing or caption that describes the type differently misstates what will be built at every TCS-8C location.
+- **Evidence:**
+  - TCS Schedule / TCS Drawings / Main Report — TCS-8C descriptions: conflicting attributes per source [slip_side: schedule: LHS; drawing: BOTH; main: RHS]
+- **Rule / logic:** TCS description consistency.
+- **Suggested action:** Align the TCS-8C description in the schedule, drawing title block and Main Report figure caption.
+
+#### <a id="f-057"></a>F-057 — Presentation title slide carries another project's highway numbers and scope
+
+- **Severity:** Advisory · **Check:** text-consistency · **Root cause:** RC-single: Presentation title slide carries another project's highway numbe
+- **Finding:** The deck's first slide describes '4-L+PS of Bijni to Mandi section of NH-20 (New NH-154) with Twin Tube Tunnel of length 3.500 Km' — a different project on different highways. This project is NH-753B (the number used throughout the Main Report and the deck's own later slides).
+- **Evidence:**
+  - PATSC PPT (NH-753B) — slide 1: title-slide text as extracted [slide_nh_tokens: 154, 20, 753B; project_nh: NH-753B]
+- **Rule / logic:** Template carry-over detection.
+- **Suggested action:** Replace the title slide with this project's name, highway number and scope.
+
+#### <a id="f-058"></a>F-058 — Presentation feature list numbering is broken: item 4 missing, item 9 used twice
+
+- **Severity:** Advisory · **Check:** text-consistency · **Root cause:** RC-single: Presentation feature list numbering is broken: item 4 missing, i
+- **Finding:** The deck's feature-list tables number their items 1, 2, 3, 5, 6, 7, 8, 9, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18: number(s) 4 never appear and number(s) 9 appear twice — a deleted row and a duplicated row in the salient-features list reviewers read first.
+- **Evidence:**
+  - PATSC PPT (NH-753B) — feature-list slides: item numbers in order [sequence: 1, 2, 3, 5, 6, 7, 8, 9, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18; missing: 4; duplicated: 9]
+- **Rule / logic:** Presentation hygiene.
+- **Suggested action:** Renumber the feature list consecutively.
+
+#### <a id="f-059"></a>F-059 — Schedule C's two facility lists disagree: item (d) is 'Deleted' in one and a named facility in the other
+
+- **Severity:** Advisory · **Check:** text-consistency · **Root cause:** RC-single: Schedule C's two facility lists disagree: item (d) is 'Deleted' 
+- **Finding:** Schedule C lists the same lettered facilities twice — in §1 and in Annexure-I — and the lists differ: (d) §1 list: 'Deleted' vs Annexure-I: 'Viewpoint'. The body of Schedule C still provides for the facility (lighting clauses name it), so the 'Deleted' entry contradicts both the annexure and the operative clauses.
+- **Evidence:**
+  - Schedule C (NH-753B).pdf — §1 list (p.1) vs Annexure-I (p.2): lettered facility headings per list [d: section_1: Deleted; annexure: Viewpoint]
+- **Rule / logic:** Internal list consistency.
+- **Suggested action:** Resolve item (d): either delete the facility from Annexure-I and the body clauses, or restore it in the §1 list.
+
+#### <a id="f-061"></a>F-061 — Misspellings in road-furniture sign/legend text (GEANULAR x33; PREIME MINISTER, AUTHOROTY, CHAIRAN, PARLAMENT, VECHICES, CSRD on toll boards)
+
+- **Severity:** Advisory · **Check:** drawings-coverage · **Root cause:** RC-single: Misspellings in road-furniture sign/legend text (GEANULAR x33; P
+- **Finding:** Issued road-furniture drawing text contains repeated misspellings. 'GEANULAR' (for GRANULAR) occurs 33 times in legend blocks (GEANULAR SHOULDER) across the drawing set; the toll boards on pp.26-27 carry eight further misspellings: PREIME MINISTER, MINISTTRY OF DEFENCE, AUTHOROTY, CHAIRAN, PARLAMENT, VECHICES, CSRD, AHIGH COURT. Verified twice: toll-board words by streaming extraction and by direct re-extraction of pp.26-27; GEANULAR counted in the full furniture extraction.
+- **Evidence:**
+  - N
+  - e
+  - t
+  - r
+  - a
+  - n
+  - g
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - F
+  - u
+  - r
+  - n
+  - i
+  - t
+  - u
+  - r
+  - e
+  -  
+  - D
+  - r
+  - a
+  - w
+  - i
+  - n
+  - g
+  - .
+  - p
+  - d
+  - f
+  -  
+  - -
+  -  
+  - L
+  - e
+  - g
+  - e
+  - n
+  - d
+  -  
+  - b
+  - l
+  - o
+  - c
+  - k
+  - s
+  -  
+  - p
+  - a
+  - s
+  - s
+  - i
+  - m
+  -  
+  - (
+  - G
+  - E
+  - A
+  - N
+  - U
+  - L
+  - A
+  - R
+  -  
+  - S
+  - H
+  - O
+  - U
+  - L
+  - D
+  - E
+  - R
+  - ,
+  -  
+  - 3
+  - 3
+  -  
+  - o
+  - c
+  - c
+  - u
+  - r
+  - r
+  - e
+  - n
+  - c
+  - e
+  - s
+  - )
+  - ;
+  -  
+  - t
+  - o
+  - l
+  - l
+  -  
+  - b
+  - o
+  - a
+  - r
+  - d
+  - s
+  -  
+  - p
+  - p
+  - .
+  - 2
+  - 6
+  - -
+  - 2
+  - 7
+  - .
+  -  
+  - M
+  - i
+  - s
+  - s
+  - p
+  - e
+  - l
+  - l
+  - i
+  - n
+  - g
+  - s
+  -  
+  - o
+  - n
+  -  
+  - t
+  - o
+  - l
+  - l
+  -  
+  - b
+  - o
+  - a
+  - r
+  - d
+  - s
+  - :
+  -  
+  - P
+  - R
+  - E
+  - I
+  - M
+  - E
+  -  
+  - M
+  - I
+  - N
+  - I
+  - S
+  - T
+  - E
+  - R
+  -  
+  - |
+  -  
+  - M
+  - I
+  - N
+  - I
+  - S
+  - T
+  - T
+  - R
+  - Y
+  -  
+  - O
+  - F
+  -  
+  - D
+  - E
+  - F
+  - E
+  - N
+  - C
+  - E
+  -  
+  - |
+  -  
+  - A
+  - U
+  - T
+  - H
+  - O
+  - R
+  - O
+  - T
+  - Y
+  -  
+  - |
+  -  
+  - C
+  - H
+  - A
+  - I
+  - R
+  - A
+  - N
+  -  
+  - |
+  -  
+  - P
+  - A
+  - R
+  - L
+  - A
+  - M
+  - E
+  - N
+  - T
+  -  
+  - |
+  -  
+  - V
+  - E
+  - C
+  - H
+  - I
+  - C
+  - E
+  - S
+  -  
+  - |
+  -  
+  - C
+  - S
+  - R
+  - D
+  -  
+  - |
+  -  
+  - A
+  - H
+  - I
+  - G
+  - H
+  -  
+  - C
+  - O
+  - U
+  - R
+  - T
+  - .
+- **Rule / logic:** Drawing text accuracy: legend and sign-board text on issued drawings must be correctly spelled; every occurrence of a misspelled term is counted.
+- **Suggested action:** Spell-check pass over furniture legends and toll boards before fabrication
+
+#### <a id="f-067"></a>F-067 — Inconsistent rounding bases at the abstract→RECAP interface: 8 feeder totals ROUNDUP to whole rupees, 1 uses ROUND (nearest), 7 pass paise unrounded into the same RECAP sum
+
+- **Severity:** Advisory · **Check:** workbook-forensics · **Root cause:** RC-single: Inconsistent rounding bases at the abstract→RECAP interface: 8 f
+- **Finding:** Sheet 'RECAP (HAM) / RECAP (EPC) feeder abstracts', cells ['Abs-MCW(RE)!G26', 'Abs-SR(RE)!G24', 'Abs-Drain!G12', 'Abs-Misc!G24', 'Abs-Furniture!F56', 'ABS-Re wall!G18', 'Grade Separator!F40', 'Bridge!K31', 'Bridge!K39', 'Culvert!V130', 'ABS Toe Wall!G13', 'ABS Breast Wall!G13', 'ABS Retaining.!F18', 'Abs-Junction!G17', 'Abs-Lighting!F22', 'Abs-Bus Bay!F13']. Formula: ROUNDUP(x,0) x8; ROUND(x,0) x1 (Abs-Misc!G24); identity/SUM (no rounding) x7. Cached value: None; recomputed: None. Feeder totals as read from the file: ROUNDUP to Rs. 1 — Abs-MCW(RE)!G26, Abs-SR(RE)!G24, Abs-Drain!G12, ABS Toe Wall!G13, ABS Breast Wall!G13, ABS Retaining.!F18, Abs-Lighting!F22, Abs-Bus Bay!F13. ROUND (nearest) — Abs-Misc!G24 `=ROUND(G23`,0). No rounding (paise flow into RECAP C21 SUM) — Abs-Furniture!F56 `=+F55` (…522.70), ABS-Re wall!G18 `=SUM(H5:H17)` (…073.5318), Grade Separator!F40 `=SUM(F3:F38)` (…148.14), Bridge!K31 `=SUM(K4:K30)` (…582.10), Culvert!V130 `=+V128+V30` (…318.0769), Abs-Junction!G17 `=+G16` (…782.96). RECAP (HAM)!C43 additionally rounds at paise level: `=ROUNDUP(+C29*2`%,0.01) — the only 0.01-base rounding in either RECAP. Workbook-wide ROUND survey: bases 0, 1 and 2 decimals are all in use (e.g. Crash Barrier Qty ROUND(...,1) x82; Mes-Junction/Mes-Misc ROUND(...,2); RE Wall/RE Wall New ROUND(...,0) x2,470). Money impact at the RECAP interface is small (paise fractions), but the convention is not uniform, so sub-estimate totals are not on a like-for-like base.
+- **Evidence:**
+  - F
+  - e
+  - e
+  - d
+  - e
+  - r
+  -  
+  - t
+  - o
+  - t
+  - a
+  - l
+  - s
+  - :
+  -  
+  - R
+  - O
+  - U
+  - N
+  - D
+  - U
+  - P
+  -  
+  - t
+  - o
+  -  
+  - R
+  - s
+  - .
+  - 1
+  -  
+  - -
+  -  
+  - A
+  - b
+  - s
+  - -
+  - M
+  - C
+  - W
+  - (
+  - R
+  - E
+  - )
+  - !
+  - G
+  - 2
+  - 6
+  - ,
+  -  
+  - A
+  - b
+  - s
+  - -
+  - S
+  - R
+  - (
+  - R
+  - E
+  - )
+  - !
+  - G
+  - 2
+  - 4
+  - ,
+  -  
+  - A
+  - b
+  - s
+  - -
+  - D
+  - r
+  - a
+  - i
+  - n
+  - !
+  - G
+  - 1
+  - 2
+  - ,
+  -  
+  - A
+  - B
+  - S
+  -  
+  - T
+  - o
+  - e
+  -  
+  - W
+  - a
+  - l
+  - l
+  - !
+  - G
+  - 1
+  - 3
+  - ,
+  -  
+  - A
+  - B
+  - S
+  -  
+  - B
+  - r
+  - e
+  - a
+  - s
+  - t
+  -  
+  - W
+  - a
+  - l
+  - l
+  - !
+  - G
+  - 1
+  - 3
+  - ,
+  -  
+  - A
+  - B
+  - S
+  -  
+  - R
+  - e
+  - t
+  - a
+  - i
+  - n
+  - i
+  - n
+  - g
+  - .
+  - !
+  - F
+  - 1
+  - 8
+  - ,
+  -  
+  - A
+  - b
+  - s
+  - -
+  - L
+  - i
+  - g
+  - h
+  - t
+  - i
+  - n
+  - g
+  - !
+  - F
+  - 2
+  - 2
+  - ,
+  -  
+  - A
+  - b
+  - s
+  - -
+  - B
+  - u
+  - s
+  -  
+  - B
+  - a
+  - y
+  - !
+  - F
+  - 1
+  - 3
+  -  
+  - (
+  - 8
+  - )
+  - .
+  -  
+  - R
+  - O
+  - U
+  - N
+  - D
+  -  
+  - (
+  - n
+  - e
+  - a
+  - r
+  - e
+  - s
+  - t
+  - )
+  -  
+  - -
+  -  
+  - A
+  - b
+  - s
+  - -
+  - M
+  - i
+  - s
+  - c
+  - !
+  - G
+  - 2
+  - 4
+  -  
+  - (
+  - 1
+  - )
+  - .
+  -  
+  - N
+  - o
+  -  
+  - r
+  - o
+  - u
+  - n
+  - d
+  - i
+  - n
+  - g
+  -  
+  - -
+  -  
+  - A
+  - b
+  - s
+  - -
+  - F
+  - u
+  - r
+  - n
+  - i
+  - t
+  - u
+  - r
+  - e
+  - !
+  - F
+  - 5
+  - 6
+  -  
+  - (
+  - R
+  - s
+  - .
+  -  
+  - .
+  - .
+  - .
+  - 5
+  - 2
+  - 2
+  - .
+  - 7
+  - 0
+  - )
+  - ,
+  -  
+  - A
+  - B
+  - S
+  - -
+  - R
+  - e
+  -  
+  - w
+  - a
+  - l
+  - l
+  - !
+  - G
+  - 1
+  - 8
+  -  
+  - (
+  - .
+  - .
+  - .
+  - 0
+  - 7
+  - 3
+  - .
+  - 5
+  - 3
+  - 1
+  - 8
+  - )
+  - ,
+  -  
+  - G
+  - r
+  - a
+  - d
+  - e
+  -  
+  - S
+  - e
+  - p
+  - a
+  - r
+  - a
+  - t
+  - o
+  - r
+  - !
+  - F
+  - 4
+  - 0
+  -  
+  - (
+  - .
+  - .
+  - .
+  - 1
+  - 4
+  - 8
+  - .
+  - 1
+  - 4
+  - )
+  - ,
+  -  
+  - B
+  - r
+  - i
+  - d
+  - g
+  - e
+  - !
+  - K
+  - 3
+  - 1
+  -  
+  - (
+  - .
+  - .
+  - .
+  - 5
+  - 8
+  - 2
+  - .
+  - 1
+  - 0
+  - )
+  - ,
+  -  
+  - B
+  - r
+  - i
+  - d
+  - g
+  - e
+  - !
+  - K
+  - 3
+  - 9
+  - ,
+  -  
+  - C
+  - u
+  - l
+  - v
+  - e
+  - r
+  - t
+  - !
+  - V
+  - 1
+  - 3
+  - 0
+  -  
+  - (
+  - .
+  - .
+  - .
+  - 3
+  - 1
+  - 8
+  - .
+  - 0
+  - 7
+  - 6
+  - 9
+  - )
+  - ,
+  -  
+  - A
+  - b
+  - s
+  - -
+  - J
+  - u
+  - n
+  - c
+  - t
+  - i
+  - o
+  - n
+  - !
+  - G
+  - 1
+  - 7
+  -  
+  - (
+  - .
+  - .
+  - .
+  - 7
+  - 8
+  - 2
+  - .
+  - 9
+  - 6
+  - )
+  -  
+  - (
+  - 7
+  - )
+  - .
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  - !
+  - C
+  - 4
+  - 3
+  -  
+  - =
+  - R
+  - O
+  - U
+  - N
+  - D
+  - U
+  - P
+  - (
+  - +
+  - C
+  - 2
+  - 9
+  - \*
+  - 2
+  - %
+  - ,
+  - 0
+  - .
+  - 0
+  - 1
+  - )
+  -  
+  - i
+  - s
+  -  
+  - t
+  - h
+  - e
+  -  
+  - o
+  - n
+  - l
+  - y
+  -  
+  - p
+  - a
+  - i
+  - s
+  - e
+  - -
+  - l
+  - e
+  - v
+  - e
+  - l
+  -  
+  - r
+  - o
+  - u
+  - n
+  - d
+  - i
+  - n
+  - g
+  -  
+  - i
+  - n
+  -  
+  - e
+  - i
+  - t
+  - h
+  - e
+  - r
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  - .
+- **Rule / logic:** Rounding-convention consistency: all feeder totals entering one RECAP sum must use one stated rounding convention (ROUNDUP to Rs.1, ROUND, or unrounded paise flow are not interchangeable).
+- **Suggested action:** Adopt one rounding convention at the abstract-to-RECAP interface — every feeder total rounded to whole rupees with ROUNDUP — and apply it uniformly to the 16 feeder totals listed in the evidence (correcting Abs-Misc!G24's ROUND and the seven totals that pass paise unrounded), then re-issue both RECAP sheets so every amount entering the C21 sum is a whole-rupee figure.
+
+#### <a id="f-068"></a>F-068 — 'CD Works' rate column: two amount cells are hard constants of Rs. 1,50,000 where every sibling row computes quantity x Rs. 20,000 (= Rs. 40,000)
+
+- **Severity:** Advisory · **Check:** workbook-forensics · **Root cause:** RC-17 Constants hard-coded inside formula columns
+- **Finding:** Sheet 'CD Works (hidden)', cells ['CD Works!W31', 'CD Works!W33']. Formula: Column pattern: W `=+L*20000` (rows 30, 32, 34, 35, ...); W31 and W33 are constants. Cached value: 150000; recomputed: 40000. CD Works!W31 = 150,000 (constant) with L31 = 2, where the column pattern `=+L31*20000` gives 40,000; W33 = 150,000 (constant) with L33 = 2, pattern 40,000. Each cell overstates its row by Rs. 1,10,000 (Rs. 2,20,000 across both). Containment: no SUM over column W was found in CD Works and no money formula in any other sheet references CD Works totals (only title/label references in Culvert!A2, Summary Str.!B132 and Grade Seperator!A1), so the effect is confined to this supporting sheet as far as the formula graph shows.
+- **Evidence:**
+  - '
+  - C
+  - D
+  -  
+  - W
+  - o
+  - r
+  - k
+  - s
+  - '
+  -  
+  - (
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - )
+  - !
+  - W
+  - 3
+  - 1
+  - :
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - ,
+  - 5
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - ,
+  -  
+  - L
+  - 3
+  - 1
+  -  
+  - =
+  -  
+  - 2
+  - ;
+  -  
+  - c
+  - o
+  - l
+  - u
+  - m
+  - n
+  -  
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - =
+  - +
+  - L
+  - \*
+  - 2
+  - 0
+  - 0
+  - 0
+  - 0
+  -  
+  - g
+  - i
+  - v
+  - e
+  - s
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 4
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - .
+  -  
+  - W
+  - 3
+  - 3
+  - :
+  -  
+  - c
+  - o
+  - n
+  - s
+  - t
+  - a
+  - n
+  - t
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - ,
+  - 5
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - ,
+  -  
+  - L
+  - 3
+  - 3
+  -  
+  - =
+  -  
+  - 2
+  - ;
+  -  
+  - p
+  - a
+  - t
+  - t
+  - e
+  - r
+  - n
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 4
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  - .
+  -  
+  - O
+  - v
+  - e
+  - r
+  - s
+  - t
+  - a
+  - t
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - ,
+  - 1
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  -  
+  - p
+  - e
+  - r
+  -  
+  - c
+  - e
+  - l
+  - l
+  - ,
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 2
+  - ,
+  - 2
+  - 0
+  - ,
+  - 0
+  - 0
+  - 0
+  -  
+  - t
+  - o
+  - t
+  - a
+  - l
+  - .
+  -  
+  - N
+  - o
+  -  
+  - S
+  - U
+  - M
+  -  
+  - o
+  - v
+  - e
+  - r
+  -  
+  - c
+  - o
+  - l
+  - u
+  - m
+  - n
+  -  
+  - W
+  -  
+  - i
+  - n
+  -  
+  - C
+  - D
+  -  
+  - W
+  - o
+  - r
+  - k
+  - s
+  - ;
+  -  
+  - n
+  - o
+  -  
+  - m
+  - o
+  - n
+  - e
+  - y
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - e
+  - l
+  - s
+  - e
+  - w
+  - h
+  - e
+  - r
+  - e
+  -  
+  - r
+  - e
+  - f
+  - e
+  - r
+  - e
+  - n
+  - c
+  - e
+  - s
+  -  
+  - C
+  - D
+  -  
+  - W
+  - o
+  - r
+  - k
+  - s
+  -  
+  - t
+  - o
+  - t
+  - a
+  - l
+  - s
+  - .
+- **Rule / logic:** Column-pattern consistency: every cell in a formula column must follow the column's pattern (W = L x 20000); a hard constant breaking the pattern is a defect, and containment (no downstream SUM/reference) must be verified.
+- **Suggested action:** Correct 'CD Works'!W31 and W33 to the column formula `=+L*20000` (Rs. 40,000 each) — or record the basis for the Rs. 1,50,000 rate on those two rows — removing the Rs. 2,20,000 overstatement, and confirm no total in the Culvert abstract or elsewhere picks up the uncorrected column W.
+
+#### <a id="f-069"></a>F-069 — 42 of the workbook's 74 sheets are hidden — including 'Forest-LA', a live RECAP feeder carrying Rs. 87.82 crore of pre-construction cost
+
+- **Severity:** Advisory · **Check:** workbook-forensics · **Root cause:** RC-single: 42 of the workbook's 74 sheets are hidden — including 'Forest-LA
+- **Finding:** Sheet 'Workbook (all sheets)', cells ['Forest-LA!J9', 'Forest-LA!K20']. Formula: J9 `=SUM(J5:J8)`; K20 `=SUM(K19:K19).` Cached value: 87,81,80,530; recomputed: 87,81,80,530. Sheet-state scan: 42 sheets hidden, 32 visible. Hidden sheets include Forest-LA, which feeds RECAP (HAM) C41 (`=+`'Forest-LA'!J9, Rs. 35,12,53,980) and C42 (`=+`'Forest-LA'!K20, Rs. 52,69,26,550) — Rs. 87,81,80,530 of the (E) pre-construction block in both RECAPs — plus the entire structures backup set (Minor Bridge, Minor Bridge (2), Major Bridge, CD Works, Grade Seperator, Summary Str., UTILITY, ABS Retaining, ABS Light, MES Light, ...), both volume sheets (SR VOL, MCW VOL), TCS Schedule, Normative, Old TCS, and scratch sheets Sheet1/Sheet2 (Sheet2 empty). A reviewer opening the file sees fewer than half the sheets and none of the Forest-LA build-up behind two RECAP lines. (The stale content of TCS Schedule / Summary Str. is covered by v3 [F-006](#f-006)/[F-037](#f-037) — this candidate is only the visibility/traceability fact, not their content.) Related: [F-003](#f-003) - the land-acquisition plan was not found in the sample package (see the completeness finding), so the Rs. 52.69 crore Land Acquisition line carried by this hidden sheet has no drawing in the submission to verify it against.
+- **Evidence:**
+  - S
+  - h
+  - e
+  - e
+  - t
+  - -
+  - s
+  - t
+  - a
+  - t
+  - e
+  -  
+  - s
+  - c
+  - a
+  - n
+  -  
+  - o
+  - f
+  -  
+  - t
+  - h
+  - e
+  -  
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - w
+  - o
+  - r
+  - k
+  - b
+  - o
+  - o
+  - k
+  - :
+  -  
+  - 4
+  - 2
+  -  
+  - o
+  - f
+  -  
+  - 7
+  - 4
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  - s
+  -  
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - ,
+  -  
+  - 3
+  - 2
+  -  
+  - v
+  - i
+  - s
+  - i
+  - b
+  - l
+  - e
+  - .
+  -  
+  - '
+  - F
+  - o
+  - r
+  - e
+  - s
+  - t
+  - -
+  - L
+  - A
+  - '
+  -  
+  - (
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  - )
+  - !
+  - J
+  - 9
+  -  
+  - =
+  - S
+  - U
+  - M
+  - (
+  - J
+  - 5
+  - :
+  - J
+  - 8
+  - )
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 3
+  - 5
+  - ,
+  - 1
+  - 2
+  - ,
+  - 5
+  - 3
+  - ,
+  - 9
+  - 8
+  - 0
+  - ,
+  -  
+  - f
+  - e
+  - e
+  - d
+  - i
+  - n
+  - g
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  - !
+  - C
+  - 4
+  - 1
+  - ;
+  -  
+  - F
+  - o
+  - r
+  - e
+  - s
+  - t
+  - -
+  - L
+  - A
+  - !
+  - K
+  - 2
+  - 0
+  - :
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 5
+  - 2
+  - ,
+  - 6
+  - 9
+  - ,
+  - 2
+  - 6
+  - ,
+  - 5
+  - 5
+  - 0
+  - ,
+  -  
+  - f
+  - e
+  - e
+  - d
+  - i
+  - n
+  - g
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  - !
+  - C
+  - 4
+  - 2
+  -  
+  - -
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 8
+  - 7
+  - ,
+  - 8
+  - 1
+  - ,
+  - 8
+  - 0
+  - ,
+  - 5
+  - 3
+  - 0
+  -  
+  - o
+  - f
+  -  
+  - t
+  - h
+  - e
+  -  
+  - (
+  - E
+  - )
+  -  
+  - b
+  - l
+  - o
+  - c
+  - k
+  -  
+  - i
+  - n
+  -  
+  - b
+  - o
+  - t
+  - h
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  - s
+  -  
+  - c
+  - a
+  - r
+  - r
+  - i
+  - e
+  - d
+  -  
+  - b
+  - y
+  -  
+  - a
+  -  
+  - h
+  - i
+  - d
+  - d
+  - e
+  - n
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  - .
+- **Rule / logic:** Workbook visibility / traceability: a sheet that feeds RECAP must not be hidden; the share of hidden sheets (42 of 74) and the value carried by hidden feeders must be disclosed.
+- **Suggested action:** Unhide every sheet that feeds the RECAP — at minimum 'Forest-LA', whose Rs. 87,81,80,530 sits behind RECAP (HAM) C41–C42 — and the structures backup set; alternatively add a workbook index sheet listing all 42 hidden sheets and each one's role, so the reviewer can trace every RECAP line to a visible build-up.
+
+#### <a id="f-073"></a>F-073 — Schedule B structure summary (§7.7, pp.44-45) serial numbering skips No. 6
+
+- **Severity:** Advisory · **Check:** structures-deep-check · **Root cause:** RC-single: Schedule B structure summary (§7.7, pp.44-45) serial numbering s
+- **Finding:** The serial numbering of the Schedule B structure summary (S.7.7, pp.44-45) skips No. 6: the summary rows are numbered consecutively except that No. 6 is missing. No structure row is shown to be missing with it, but a skipped serial in the summary that totals the project's structures leaves it ambiguous whether a category was deleted or the numbering alone slipped.
+- **Evidence:**
+  - S
+  - c
+  - h
+  - e
+  - d
+  - u
+  - l
+  - e
+  -  
+  - B
+  -  
+  - (
+  - N
+  - H
+  - -
+  - 7
+  - 5
+  - 3
+  - B
+  - )
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - p
+  - .
+  - 4
+  - 4
+  - -
+  - 4
+  - 5
+  - ,
+  -  
+  - §
+  - 7
+  - .
+  - 7
+  -  
+  - s
+  - u
+  - m
+  - m
+  - a
+  - r
+  - y
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+- **Rule / logic:** Schedule summary numbering: the serial numbers of the Schedule B structure summary (S.7.7) must run consecutively with no skipped number.
+- **Suggested action:** Renumber §7.7 sequentially, or restore the missing row if a structure type was deleted.
+
+#### <a id="f-074"></a>F-074 — TCS-10 drawing labels mainline layer '250 mm WMM' without 'REINFORCED', unlike all other TCS sheets and the Pavement Report design
+
+- **Severity:** Advisory · **Check:** structures-deep-check · **Root cause:** RC-single: TCS-10 drawing labels mainline layer '250 mm WMM' without 'REINF
+- **Finding:** The TCS-10 drawing (TCS set, p.15) labels the mainline layer '250 mm WMM' without the word 'REINFORCED'. Every other TCS sheet in the same set (pp.2-14 and 16-20) and the Pavement Design Report design (Tables 9-1/9-3, pp.88-89) specify the layer as reinforced WMM. As issued, the TCS-10 sheet alone authorises an unreinforced layer, contradicting the pavement design it is drawn from.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - C
+  - S
+  -  
+  - -
+  - 0
+  - 2
+  - -
+  - 0
+  - 9
+  - -
+  - 2
+  - 0
+  - 2
+  - 6
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - .
+  - 1
+  - 5
+  -  
+  - (
+  - T
+  - C
+  - S
+  - -
+  - 1
+  - 0
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - C
+  - S
+  -  
+  - -
+  - 0
+  - 2
+  - -
+  - 0
+  - 9
+  - -
+  - 2
+  - 0
+  - 2
+  - 6
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - p
+  - .
+  - 2
+  - -
+  - 1
+  - 4
+  - ,
+  -  
+  - 1
+  - 6
+  - -
+  - 2
+  - 0
+  -  
+  - (
+  - a
+  - l
+  - l
+  -  
+  - o
+  - t
+  - h
+  - e
+  - r
+  -  
+  - T
+  - C
+  - S
+  -  
+  - t
+  - y
+  - p
+  - e
+  - s
+  - )
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - -
+  -  
+  - P
+  - a
+  - v
+  - e
+  - m
+  - e
+  - n
+  - t
+  -  
+  - D
+  - e
+  - s
+  - i
+  - g
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - p
+  - p
+  - .
+  - 8
+  - 8
+  - -
+  - 8
+  - 9
+  - ,
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  - s
+  -  
+  - 9
+  - -
+  - 1
+  - /
+  - 9
+  - -
+  - 3
+- **Rule / logic:** Cross-document design-description consistency: the layer description on every TCS drawing must match the Pavement Design Report design (e.g. '250 mm REINFORCED WMM') for the same TCS type.
+- **Suggested action:** Amend TCS-10 crust labels to '250 mm REINFORCED WMM'.
+
+#### <a id="f-080"></a>F-080 — Multi-axle vehicles surveyed: 177 in the per-type ESAL sheet (only count consistent with VDF 7.294) vs 178 in summary tables and Main Report
+
+- **Severity:** Advisory · **Check:** traffic-pavement-recomputation · **Root cause:** RC-single: Multi-axle vehicles surveyed: 177 in the per-type ESAL sheet (on
+- **Finding:** The multi-axle survey count differs by one vehicle between the sheet that computes the VDF and the tables that summarise it. The Annexure-V per-type Multi-Axle ESAL sheet counts 177 multi-axle vehicles - the only count consistent with the computed VDF of 7.294 - while the Annexure-V summary, axle-proportion and sample-adequacy tables and Main Report Table 4-4 (p.17) all state 178. One of the two counts is wrong, and the VDF of 7.294 is consistent only with 177.
+- **Evidence:**
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  - ,
+  -  
+  - M
+  - u
+  - l
+  - t
+  - i
+  - -
+  - A
+  - x
+  - l
+  - e
+  -  
+  - E
+  - S
+  - A
+  - L
+  -  
+  - s
+  - h
+  - e
+  - e
+  - t
+  -  
+  - |
+  -  
+  - N
+  - H
+  -  
+  - 7
+  - 5
+  - 3
+  - B
+  -  
+  - T
+  - r
+  - a
+  - f
+  - f
+  - i
+  - c
+  -  
+  - S
+  - u
+  - r
+  - v
+  - e
+  - y
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  - .
+  - p
+  - d
+  - f
+  -  
+  - —
+  -  
+  - A
+  - n
+  - n
+  - e
+  - x
+  - u
+  - r
+  - e
+  - -
+  - V
+  -  
+  - s
+  - u
+  - m
+  - m
+  - a
+  - r
+  - y
+  - ,
+  -  
+  - a
+  - x
+  - l
+  - e
+  - -
+  - p
+  - r
+  - o
+  - p
+  - o
+  - r
+  - t
+  - i
+  - o
+  - n
+  -  
+  - a
+  - n
+  - d
+  -  
+  - s
+  - a
+  - m
+  - p
+  - l
+  - e
+  - -
+  - a
+  - d
+  - e
+  - q
+  - u
+  - a
+  - c
+  - y
+  -  
+  - t
+  - a
+  - b
+  - l
+  - e
+  - s
+  - ;
+  -  
+  - M
+  - a
+  - i
+  - n
+  -  
+  - R
+  - e
+  - p
+  - o
+  - r
+  - t
+  -  
+  - T
+  - a
+  - b
+  - l
+  - e
+  -  
+  - 4
+  - -
+  - 4
+  -  
+  - (
+  - p
+  - r
+  - i
+  - n
+  - t
+  - e
+  - d
+  -  
+  - p
+  - .
+  -  
+  - 1
+  - 7
+  - )
+- **Rule / logic:** Cross-table count consistency: the number of vehicles surveyed per class in the per-type ESAL sheet must equal the count in the summary tables and the Main Report, and must be the count consistent with the computed VDF.
+- **Suggested action:** Reconcile the multi-axle surveyed count to a single figure — 177 (the only count consistent with VDF 7.294) or 178 — across the Annexure-V ESAL sheet, the Annexure-V summary and sample-adequacy tables, and Main Report Table 4-4, correcting whichever documents carry the wrong count.
+
+#### <a id="f-089"></a>F-089 — RECAP (EPC) final row labelled (B+C+D+E) but the sheet has no (E) block
+
+- **Severity:** Advisory · **Check:** financial-recomputation · **Root cause:** RC-10 RECAP total label does not match its formula chain
+- **Finding:** Label only; the amount recomputes correctly in EPC lettering (impact Rs. 0).
+- **Evidence:**
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - r
+  - o
+  - w
+  -  
+  - 4
+  - 1
+  - ,
+  -  
+  - f
+  - o
+  - r
+  - m
+  - u
+  - l
+  - a
+  -  
+  - =
+  - C
+  - 3
+  - 1
+  - +
+  - C
+  - 3
+  - 6
+  - +
+  - C
+  - 4
+  - 0
+  - ;
+  -  
+  - b
+  - l
+  - o
+  - c
+  - k
+  - s
+  -  
+  - a
+  - r
+  - e
+  -  
+  - (
+  - B
+  - )
+  -  
+  - r
+  - o
+  - w
+  - 3
+  - 1
+  - ,
+  -  
+  - (
+  - C
+  - )
+  -  
+  - r
+  - o
+  - w
+  - 3
+  - 6
+  - ,
+  -  
+  - (
+  - D
+  - )
+  -  
+  - r
+  - o
+  - w
+  - 4
+  - 0
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 1
+  - 1
+  - ,
+  - 7
+  - 9
+  - ,
+  - 8
+  - 5
+  - ,
+  - 7
+  - 1
+  - ,
+  - 2
+  - 5
+  - 0
+  - .
+  - 8
+  - 3
+- **Rule / logic:** RECAP label accuracy: the Total Project Cost row label must name exactly the blocks its formula sums in that sheet's own lettering.
+- **Suggested action:** Relabel the RECAP (EPC) final row from (B+C+D+E) to (B+C+D) — the EPC sheet has no (E) block — so the label matches its formula `=C31+C36+C40`; no amount changes.
+
+#### <a id="f-090"></a>F-090 — Vestigial duplicate (B)/(C)/(D) block at RECAP rows 22-26 in both RECAP sheets
+
+- **Severity:** Advisory · **Check:** financial-recomputation · **Root cause:** RC-single: Vestigial duplicate (B)/(C)/(D) block at RECAP rows 22-26 in bot
+- **Finding:** Dead block not referenced by the final TPC formula; letters (B)/(C)/(D) are reused with different meanings by the live block below (impact Rs. 0).
+- **Evidence:**
+  - C
+  - o
+  - s
+  - t
+  -  
+  - E
+  - s
+  - t
+  - i
+  - m
+  - a
+  - t
+  - e
+  -  
+  - -
+  -  
+  - R
+  - o
+  - a
+  - d
+  -  
+  - w
+  - o
+  - r
+  - k
+  - s
+  -  
+  - (
+  - R
+  - 4
+  - )
+  -  
+  - (
+  - 1
+  - 5
+  - .
+  - 0
+  - 9
+  - .
+  - 2
+  - 0
+  - 2
+  - 6
+  - )
+  - .
+  - x
+  - l
+  - s
+  - x
+  -  
+  - —
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - H
+  - A
+  - M
+  - )
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 2
+  - 2
+  - -
+  - 2
+  - 6
+  -  
+  - a
+  - n
+  - d
+  -  
+  - R
+  - E
+  - C
+  - A
+  - P
+  -  
+  - (
+  - E
+  - P
+  - C
+  - )
+  -  
+  - r
+  - o
+  - w
+  - s
+  -  
+  - 2
+  - 2
+  - -
+  - 2
+  - 6
+  - :
+  -  
+  - C
+  - 2
+  - 2
+  - :
+  - C
+  - 2
+  - 4
+  -  
+  - b
+  - l
+  - a
+  - n
+  - k
+  - ,
+  -  
+  - C
+  - 2
+  - 5
+  - =
+  - S
+  - U
+  - M
+  - (
+  - C
+  - 2
+  - 1
+  - :
+  - C
+  - 2
+  - 4
+  - )
+  - =
+  - C
+  - 2
+  - 1
+  - ,
+  -  
+  - C
+  - 2
+  - 6
+  - =
+  - S
+  - U
+  - M
+  - (
+  - C
+  - 2
+  - 5
+  - :
+  - C
+  - 2
+  - 5
+  - )
+  - =
+  - C
+  - 2
+  - 1
+  - ;
+  -  
+  - i
+  - n
+  - c
+  - l
+  - u
+  - d
+  - e
+  - s
+  -  
+  - a
+  - n
+  -  
+  - u
+  - n
+  - p
+  - r
+  - i
+  - c
+  - e
+  - d
+  -  
+  - '
+  - E
+  - s
+  - c
+  - a
+  - l
+  - a
+  - t
+  - i
+  - o
+  - n
+  -  
+  - @
+  -  
+  - 5
+  - %
+  -  
+  - f
+  - o
+  - r
+  -  
+  - 4
+  -  
+  - y
+  - e
+  - a
+  - r
+  - s
+  -  
+  - o
+  - n
+  -  
+  - (
+  - B
+  - )
+  - '
+  -  
+  - l
+  - i
+  - n
+  - e
+  -  
+  - —
+  -  
+  - R
+  - s
+  - .
+  -  
+  - 7
+  - ,
+  - 9
+  - 0
+  - ,
+  - 0
+  - 7
+  - ,
+  - 9
+  - 5
+  - ,
+  - 9
+  - 0
+  - 9
+  - .
+  - 5
+  - 1
+- **Rule / logic:** RECAP label accuracy / dead-block hygiene: a superseded block whose letters are reused by the live build-up must be removed or clearly marked void, and must not be referenced by the final total formula.
+- **Suggested action:** Delete the vestigial rows 22–26 (B)/(C)/(D) block from both RECAP sheets — it is not referenced by the final Total Project Cost formula and reuses the live block's letters with different meanings, including an unpriced 'Escalation @ 5% for 4 years on (B)' line — and confirm the visible build-up is the only build-up in each RECAP sheet.
+
+#### <a id="f-092"></a>F-092 — 'CD Works' amount column has two further hard constants breaking its `=L*20000` pattern (W17 Rs. 1,00,000 and W63 Rs. 1,50,000, beyond the pair in F-069)
+
+- **Severity:** Advisory · **Check:** workbook-forensics · **Root cause:** RC-17 Constants hard-coded inside formula columns
+- **Finding:** Sheet 'CD Works' (hidden), cells W17 and W63. Column pattern: W `=+L*20000` (verified on neighbours W16, W18, W62 and throughout the sheet). W17 is the constant 100,000 with L17 = 1, where the pattern gives Rs. 20,000 (overstatement Rs. 80,000); W63 is the constant 150,000 with L63 = 1, where the pattern gives Rs. 20,000 (overstatement Rs. 1,30,000). These are two further instances of the defect already reported for W31/W33 in v4.1 [F-069](#f-069), found by the new generic formula-pattern detector and verified by direct cell re-read. Containment as in [F-069](#f-069): no SUM over column W exists in CD Works and no money formula elsewhere references the column, so the effect is confined to this supporting sheet as far as the formula graph shows. Combined with [F-069](#f-069)'s pair, four cells in the column now break the pattern, overstating by Rs. 4,30,000 in total.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'CD Works', cells W16-W18, L17: W16 `=+L16*20000` (L16`=2`, Rs. 40,000); W17 constant 100,000 (L17`=1)`; W18 `=+L18*20000` (L18`=2`, Rs. 40,000). Pattern value for W17: Rs. 20,000. [L17: 1; W17_constant: 100000; overstatement: 80000; pattern_value: 20000]
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'CD Works', cells W62-W63, L63: W62 `=+L62*20000` (L62`=2`, Rs. 40,000); W63 constant 150,000 (L63`=1)`; row 64 empty. Pattern value for W63: Rs. 20,000. [L63: 1; W63_constant: 150000; overstatement: 130000; pattern_value: 20000]
+- **Rule / logic:** Generic formula-pattern check (fix-list C3): constants inside an otherwise formula-driven column (the [F-079](#f-079)/[F-083](#f-083) pattern of v4).
+- **Suggested action:** Correct 'CD Works' W17 and W63 to the column formula `=+L*20000` (Rs. 20,000 each) — or record the basis for the constants — removing the Rs. 2,10,000 combined overstatement on these two rows; merge with the [F-069](#f-069) correction (W31/W33) so the whole column is restored in one pass.
+
+#### <a id="f-093"></a>F-093 — Hidden sheet 'Railway Structures' carries a hard-coded Rs. 9.42 crore bridge cost (`=94171074)` with no build-up, no references, and no railway crossing in the project
+
+- **Severity:** Advisory · **Check:** workbook-forensics · **Root cause:** RC-R5-Hidden sheet 'Railway Structures' carries a hard
+- **Finding:** Sheet 'Railway Structures' (hidden), cell T11 contains the formula `=94171074` — a bare hard-coded Rs. 9,41,71,074 (Rs. 9.42 crore) labelled 'Cost Bridge Portion (Rs.)' for 'New Construction', on a sheet whose only other content is its header row: no quantities, rates or build-up. A full-workbook formula scan found zero references to the 'Railway Structures' sheet, so the figure feeds no total; and the project has no railway structure at all — Schedule B's ROB and RUB lists are Nil and the PATSC presentation states ROB approval is not applicable because there is no existing or proposed railway crossing. This is the [F-063](#f-063) pattern (an amount with no traceable source in the workbook) on a dead sheet for a structure type outside the project scope.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Railway Structures' (hidden), cell T11: T10 header 'Cost Bridge Portion (Rs.)'; S11 'New Construction'; T11 formula `=94171074`, cached Rs. 9,41,71,074; rows around it empty; sheet state hidden; full formula scan: no cell in any sheet references 'Railway Structures'. [hardcoded_amount: 94171074; referencing_formulas: 0; sheet_state: hidden]
+  - Schedule B (NH-753B).pdf; PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx — Schedule B pp.43-44 lists; PPT slide 14: Schedule B ROB and RUB lists are both Nil (the deep-check pass structures-deep-check §1.3); PATSC slide 14 records 'There is no existing or proposed railway crossing on the project highway' with ROB approval NA. [rob_list: Nil; rub_list: Nil]
+- **Rule / logic:** Generic formula-pattern check (fix-list C3): hard-coded numeric constants inside formulas (the [F-077](#f-077) / v4.1 [F-063](#f-063) pattern), plus dead-sheet hygiene (cf. [F-064](#f-064)).
+- **Suggested action:** Delete the hidden 'Railway Structures' sheet (it is unreferenced and the project has no railway crossing), or — if a railway structure is in fact contemplated — replace the hard-coded Rs. 9.42 crore with a built-up estimate and record why Schedule B shows ROB/RUB as Nil.
+
+#### <a id="f-099"></a>F-099 — Abs-SR(RE) item 4 books a negative quantity (-86,398.63 cum, -Rs 1,28,53,524) for embankment from borrow pits
+
+- **Severity:** Advisory · **Check:** quantity-recompute · **Root cause:** RC-R6-04 Negative borrow quantity carried as a payable abstract line
+- **Finding:** The service-road earthwork balance closes exactly to the SR VOL sheet (item 3 embankment from roadway cutting 334,111.77 cum + item 4 borrow -86,398.63 cum = 247,713.14 cum vs SR VOL total fill 247,713.15 cum), but the balancing figure is carried into the abstract as a negative payable quantity with a negative amount, reducing the Abs-SR(RE) total by Rs 1,28,53,524. A borrow item cannot be executed in negative quantity; if cut material exceeds fill need, the borrow quantity is zero and the surplus is a disposal item. Advisory grade: the balance itself is arithmetically consistent and fully derivable, so this is a presentation/plug defect for the officer to confirm, not a proven costing error.
+- **Evidence:**
+  - Cost Estimate - Road works (R4) (15.09.2026).xlsx — sheet 'Abs-SR(RE)' item 4; sheet 'SR VOL': Item 4 quantity -86,398.63 cum at Rs 148.77 = -Rs 1,28,53,524 inside the Abs-SR(RE) total of Rs 67,28,53,317; items 3+4 reconcile to SR VOL total fill 247,713.15 cum within 0.01 cum. [negative_qty_cum: -86398.63; negative_amount_rs: -12853524]
+- **Rule / logic:** Quantity recompute (fix-list C2 remainder) — SR earthwork reconciliation against SR VOL; severity per the review pass D4 rubric (Advisory: prompt for the officer where the figure is derivable and not shown wrong).
+- **Impact:** Rs. -1,28,53,524 — negative payable line reduces the abstract total (confidence: High)
+- **Suggested action:** Floor the borrow quantity at zero and book the surplus cut as disposal (or annotate the negative line as a balance adjustment excluded from the payable total).
+
+## 8. Limitations — stated, not hidden
+
+1. **Withdrawn findings.** The three findings numbered F-034, F-035 and F-036 in v3/v4 are withdrawn as non-errors (in the v4.1 sequence those numbers denote other findings; the withdrawn items are identified by title in Appendix A): Schedule A lists the existing inventory and Schedule B the proposed works — different populations; each schedule reconciles internally and exactly. They are retained in the machine-readable record (`findings.json`, `withdrawn` array) so the audit trail is complete.
+2. **Drawing geometry is not verified.** All 650 pages were text-extracted, but the vector geometry itself (carriageway geometry, sign pictograms and symbols — 1,600 to 32,000 vector paths per drawing sheet) is not machine-verified; only text labels are. Per-page structure-detail blocks interleave plan, profile and legend text in the text layer; in the final pass those tables were rasterised and OCR-read instead, and the resulting inventory reconciles with Schedule B (§4) — the residual extraction limits are stated there.
+3. **Toll fee values are not in the text layer.** On the Road Furniture toll boards (pp.26–27) the headers and vehicle classes extract as text, but no fee amounts (rupees) do — they are vector-drawn or absent. Fee correctness is therefore unverified, and is recorded as unverified, not as a finding.
+4. **Abstract-internal arithmetic is sampled, not exhaustive.** Within the estimate abstracts, quantity × rate was re-performed on the 141 pipeline-verified items, not line by line across every abstract; the deep-check pass instead recalculated every formula in the workbook (84,287) and traced every RECAP line.
+5. **Signatures and seals.** Detection works on the text layer and embedded digital-signature flags. A scanned ink signature or physical seal cannot be detected from a text layer; those findings are worded as verification prompts, never as 'unsigned'.
+6. **Hindi sign text** on the drawing boards extracts with some character corruption; Hindi wording was not audited.
+7. **The presentation file** (39 slides) is inventoried by the pipeline, not text-checked by it; it was examined separately in the extended pass.
+8. **The KMZ** is a CAD entity dump (10,317 coordinate blocks) with no identifiable single centreline; no geometric finding is asserted from it.
+9. **Parsers are calibrated to this consultant's formats.** Other consultants' templates will need parser calibration — the architecture (provenance-carrying corpus plus per-check modules) is built for exactly that.
+
+**On the intended reader.** This report is written for a technical officer appraising a DPR. It is not a lay summary and is not intended to be one: the density is deliberate, because every number an officer might act on is stated with its source location so it can be verified at source in minutes. The two-page executive brief is the plain-language companion to this report; this document is the evidence record behind it.
+
+**Generalisability (the review pass, stated plainly).** The checks were built and tuned on this one sample package. Of the 68 registered rules, 34 are generic (they would run unchanged on any DPR in the same MoRTH/IRC formats) and 34 are package-specific (they encode this package's sheet names, table numbers or structure). No second real DPR was available to test portability; the seeded-defect run (§3.5) used a synthetic variant of this same package. Claims about other DPRs are therefore limited to the generic rule set, and a second-package trial is the obvious next validation step.
+
+**Clause library status (the review pass).** Every clause cited in this report was audited against primary sources where obtainable (Appendix E): 7 entries verified against the primary text, 2 verified after correction (the IRC:37 design-period and vehicle-damage-factor clauses, corrected in this round), and 1 carried on secondary authority (MoRTH Specifications Cl. 305.8 — the primary text was not obtainable in this environment, and the citation is flagged as such wherever it appears).
+
+**Drawing-side structure totals (the final pass — closed).** The limitation recorded here in v5 is lifted: the Plan & Profile structure-detail tables were rasterised and OCR-read in the final pass (with an independent spatial text-layer cross-check), giving a provable drawing-side inventory of 249 structures that reconciles with Schedule B at 180/181 entries and 149/149 headline classes (§4). The residual limits are extraction limits, stated in §4: one Schedule B entry (minor bridge 135+100) sits in a tilted table that defeated both passes, 31 drawing rows remain chainage-only, and one existing retained bridge at Ch. 162+850 is recorded as an observation, not a finding.
+
+## Appendix A — Withdrawn findings (audit trail)
+
+_IDs in this appendix are the v3/v4 numbers, retained for audit; they were not carried into the v4.1 sequence._
+
+| ID | v3 title | Severity (v3) | Reason for withdrawal |
+|---|---|---|---|
+| F-034 | Structure count may differ between Schedule A and Schedule B — major bridge | Advisory | Resolved as a non-error in the deep-check pass (WS3): Schedule A lists the existing inventory and Schedule B the proposed works - different populations; each schedule reconciles internally and exactly. |
+| F-035 | Structure count may differ between Schedule A and Schedule B — minor bridge | Advisory | Resolved as a non-error in the deep-check pass (WS3): Schedule A lists the existing inventory and Schedule B the proposed works - different populations; each schedule reconciles internally and exactly. |
+| F-036 | Structure count may differ between Schedule A and Schedule B — pipe culvert | Advisory | Resolved as a non-error in the deep-check pass (WS3): Schedule A lists the existing inventory and Schedule B the proposed works - different populations; each schedule reconciles internally and exactly. |
+
+## Appendix B — Version history
+
+| Version | Findings | Critical | Major | Minor | Advisory | Note |
+|---|---:|---:|---:|---:|---:|---|
+| v2 | 48 | 0 | 4 | 15 | 29 | Audited pipeline run |
+| v3 | 74 | 0 | 8 | 31 | 35 | the extended pass (3,709 pipeline items) |
+| **v4** | **102** | **0** | **15** | **46** | **41** | deep-check pass: +31 new (F-075–F-105), −3 withdrawn (F-034–F-036) |
+| **v4.1** | **91** | **0** | **15** | **46** | **30** | Fix update: 24 missing suggested actions filled; signature advisories (9 → 1 grouped) and K-value advisories (4 → 1 grouped) consolidated; all findings renumbered sequentially F-001–F-091 (mapping in the v4.1 validation notes) |
+| **v5** | **95** | **0** | **13** | **49** | **33** | the review-pass fix & validation update (42-point external review, see the v5 validation notes): two open verifications settled against source (RECAP label restated as a label-only Advisory; K-value thresholds put on one derived basis), one merge, one rubric downgrade, three IRC:37 clause corrections, five new findings from new analysis, a seeded-defect validation of the checker itself, and full regeneration of report and dashboard from one frozen findings file. 95 findings = 64 distinct root causes. |
+| **v6** | **99** | **0** | **15** | **50** | **34** | the final pass completion pass (see `the validation notes`): tiered money tolerance + digit-relation detection shipped and the seeded test re-run (recall 13/39 = 33.3%; designed class 12/22 = 54.5%; money swaps 3/10; real-data regression identical to the review pass pipeline run, zero deltas); C1 drawing-side inventory completed (249 structures; 180/181 Schedule B entries located; 149/149 headline classes) — the v5 'not provable' limitation is lifted; C2 remainder computed (theoretical volumes + service-road reconciliation), adding 4 findings (F-096–F-099) and per-layer quantification of F-091; E4 cost-chain chart and E5 evidence crops added; the v5 narrative's F-035/F-036 mislabel corrected to the findings.json IDs (text only, no renumbering). 99 findings = 68 distinct root causes. |
+
+---
+
+*Sample DPR data © NHAI / its consultants, used only for this hackathon as permitted by the notice; this report quotes only derived findings with document references, as the notice requires. Machine-readable record: `findings.json` (v4.1).*
+
+## Appendix C — Run manifest & reproducibility (A11/D6)
+
+| | |
+|---|---|
+| **Run ID** | DPRSETU-20261208-V6 |
+| **Date** | 8 December 2026 |
+| **Tool** | DPR-Setu v6 — pipeline (Python: PyMuPDF, openpyxl, LibreOffice headless recalculation) + deep-check forensic passes + the final pass raster/OCR drawing pass |
+| **Ruleset** | 68 registered rules across 19 check families (34 generic / 34 package-specific); formula-pattern module added in the review pass; tiered money tolerance + digit-relation detection and the quantity-recompute pass added in the final pass |
+| **Pipeline runtime** | 180.6 s end-to-end on the original package (v6 code, measured the final pass; the review pass code measured 175.7 s); deep-check forensic passes are analyst-driven and additional |
+| **Officer-time comparison (estimate)** | A manual appraisal sampling 2–5% of workbook formulas takes an estimated 290–430 officer-hours at comparable depth; DPR-Setu examines 100% of formulas. This is an estimate, labelled as such — the defensible claim is the coverage ratio, not the hour figure. |
+| **Tests** | 174 automated tests, all passing (pipeline + formula-pattern + build-validation + tolerance-tier suites) |
+
+**Input integrity — SHA-256 of the 15 package files as received (unchanged from v5):**
+
+| File | SHA-256 |
+|---|---|
+| Cost Estimate - Road works (R4) (15.09.2026).xlsx | `af1d662d68baf03a233fab545f80c8f957f764bc9eb588ea5d32e26440ba8e70` |
+| PATSC PPT (NH-753B) Netrang-Sagbara (R02).pptx | `f22e946f7017e89c5eabe95239dd1312ff30516aa5d0ef180b89069cdeb3987e` |
+| Curve Reports NH-753B.xlsx | `f52fa2c6822d068c923543a199647403a96b282ab7cae352d0ffec7c9198aa43` |
+| NH 753B - Plan & Profile.pdf | `1ee16c73509aeff6b2f40393a492f9d599866af1e7f2adf6b9e359bbcad039ef` |
+| NH-753B Alignment R11.kmz | `04edaac39c74165fe5298d6e04e89cc460455909e88e76a3d6886eeddcab64b7` |
+| Netrang Road Furniture Drawing.pdf | `a1201582048254c3a099a01e993d3bcffb83cd23a83224eaa6d0cdfcf017de17` |
+| NH 753B - Pavement Design Report.pdf | `96aa362d8cf880e7e2d83389fade26f37666c67cf5b3b18b210be966d269709b` |
+| NH 753B Draft DPR (Main Report)-R1.pdf | `27060f47d665971366e165a587b991b178bd1ab2ca0697b7a678ade649e3796a` |
+| NH 753B Traffic Survey Report.pdf | `4d150a04d957ff2a115baf0e0f9fd70a56df09798225311b03be8b985ee2ca81` |
+| Schedule A (NH-753B).pdf | `662542cc93108a0b1fbc6fcedf2ea4ff58c2f260fd5099b029a42886473042c4` |
+| Schedule B (NH-753B).pdf | `9b9ebfcc3cfddf917316f2dcae3c1122d53581c2b7ccd16fbebca32c37d2923e` |
+| Schedule C (NH-753B).pdf | `5bdf8384b07dbb2c6ff4cc607b23dc1982a14dff19737827a84978538e0ed688` |
+| Schedule D (NH-753B).pdf | `516cd72d5cc63a708b1183e7ba4aa521e1b46a467f15a9649450e6c2a6eb9d5b` |
+| NH 753B TCS -02-09-2026.pdf | `c727db4c326fce86102db82e53ada6975686f0e6dba0bdb0df40ed29c6aad9b7` |
+| TCS Schedule NH-753B (02-09-2026).pdf | `61e66bb18f806779f4187b7c141c7b84c7fffe92d6f0e62943a5efe1ee1ee607` |
+
+**Reproduce:** (1) verify the input hashes above; (2) run the pipeline (`python run.py <package-folder>`) — it emits `findings.json` and refuses to build a report if any finding has an empty action or rule field (build-time validation, fix A2); (3) this report and the dashboard are both generated from that single `findings.json`; (4) the seeded-defect validation (§3.5) reproduces from the review pass and the final pass validation records.
+
+## Appendix D — Glossary
+
+| Term | Meaning |
+|---|---|
+| DPR | Detailed Project Report |
+| RECAP | The estimate workbook's summary sheet that builds Total Project Cost from the sub-estimates |
+| (A) / TPC | (A) = Total Civil Cost in RECAP; TPC = Total Project Cost |
+| HAM / EPC | Hybrid Annuity Model / Engineering, Procurement & Construction — the two contract models summarised in RECAP |
+| TCS | Typical Cross Section — the standard road cross-sections and their chainage schedule |
+| HIP | Horizontal Intersection Point (alignment geometry block in the drawings) |
+| PVI | Point of Vertical Intersection (vertical-curve geometry) |
+| K value | Length of vertical curve per 1% change of grade; the sight-distance adequacy measure |
+| SSD / ISD | Stopping Sight Distance / Intermediate Sight Distance |
+| MSA | Million Standard Axles — cumulative design traffic for pavement design |
+| VDF | Vehicle Damage Factor |
+| CBR | California Bearing Ratio (subgrade strength) |
+| BUC / EUC | Beginning / End of Vertical Curve (workbook column labels) |
+| PATSC | The consultant's presentation deck in the package (39 slides) |
+| AcroForm | PDF form-field structure; a digitally signed PDF carries signature fields in it |
+
+## Appendix E — Clause library (D5)
+
+Status key: **P** = verified against the primary text; **P\*** = verified after correction in the review pass; **S** = secondary authority only (flagged in the finding text).
+
+| Clause | Actual subject (primary text) | What our findings cited it as |
+|---|---|---|
+| 4.2 | **Traffic Growth Rate** | "design period" ✗ |
+| 4.3 | **Design Period** (4.3.1: 20 years for NH/SH/Urban Roads, 15 years other roads) | — (the number our findings needed) |
+| 4.4 | **Vehicle Damage Factor** (4.4.1–4.4.3: VDF definition, axle-load equivalence, eqs. 4.1–4.4) | — (the number our findings needed) |
+| 4.5 | Lateral Distribution of Commercial Traffic over the Carriageway | clause-map: "lane distribution factor Cl. 4.5" ✓ number, subject matches |
+| 4.6 | **Computation of Design Traffic** (eq. 4.5: N = 365·[(1+r)ⁿ−1]·A·D·F/r) | "VDF" ✗ |
+| 6.4 | Effective Modulus/CBR for Design | clause-map: "design CBR Cl. 6.4" ✓ |
+| §3.7 | **Reliability** (90% for design traffic ≥ 20 MSA / NH; 80% below) | clause-map: "reliability Cl. 4.7" ✗ — there is no Cl. 4.7 reliability in the primary text; reliability is §3.7 |
+| Status | Distinct cited entries (of 10) |
+|---|---|
+| Primary-verified | **7** — SP:19 §2.2, SP:19 §1.4, MoRTH 2019 DPR circular, SP:84 §2.17, SP:84 §2.9, SP:84 §2.2, SP:84 §5.5 |
+| Primary-verified after correction (this audit) | **2** — IRC:37 design period (4.2→**4.3**), IRC:37 VDF (4.6→**4.4**) |
+| Secondary-sourced | **1** — MoRTH Specs Cl. 305.8 |
+| Unverified | **0** |
+| Code (edition) | Clause | Subject | Cited by | Verification |
+|---|---|---|---|---|
+| IRC:SP:19-2001 | §2.2 | DPR completeness checklist (Appendices 4–6) | F-001–F-005 | Primary (excerpt of the manual opened) |
+| IRC:SP:19-2001 | §1.4 | The DPR is the basis of technical, administrative and financial sanction | F-001–F-005, F-031–F-033 | Primary (excerpt) |
+| MoRTH circular H-39011/30/2015-P&P(Pt-I), 12.03.2019 | — | DPR preparation guidelines | F-001–F-005 | Primary (copy of the circular opened) |
+| IRC:SP:84-2019 | §2.2 | Design Speed | F-083 | Primary (full text opened) |
+| IRC:SP:84-2019 | §2.9 | Geometric Design | F-030, F-083, F-084, F-085 | Primary (full text) |
+| IRC:SP:84-2019 | §2.17 | Typical Cross-sections (Figs. 2.2–2.10) | F-006, F-085 | Primary (full text; corroborated by a project Schedule-D) |
+| IRC:SP:84-2019 | §5.5 | Design Traffic (Section 5, Pavement Design) | F-076 | Primary (full text TOC) |
+| IRC:37-2018 | **Cl. 4.3** | Design Period (20 years NH/SH/Urban) | F-076, F-082 — *correcting "Cl. 4.2"* | Primary (full text opened in this audit) |
+| IRC:37-2018 | **Cl. 4.4** | Vehicle Damage Factor (from axle-load survey) | F-076, F-077, F-078, F-079 — *correcting "Cl. 4.6"* | Primary (full text) |
+| IRC:37-2018 | Cl. 4.6 | Computation of Design Traffic (eq. 4.5) | (reserve — supports F-076's recomputation) | Primary (full text) |
+| MoRTH Specifications (5th Rev.) | Cl. 305.8 | Measurement of earthwork from cross-sections | F-006 | **Secondary-sourced** (measurement-guide summary; code text not opened) |
+| IRC:SP:73-2015 | §§2.3–2.7 | ROW, design speed, lane width, median, shoulders (2-lane side) | — (not cited; F-047's subject is the project's own Schedule D) | Primary (text on .nic.in); project invokes the 2018 edition — re-verify before citing |
+| IRC:58 | — | — | — (not cited by any finding; no check turns on it) | Not applicable |
+
+## Appendix F — Audit trail (A9) and redactions (A10)
+
+In the review pass, internal working notes that had leaked into officer-facing finding text in v4.1 (self-references to earlier analysis rounds) were removed from the findings; they are preserved here so the record of what was checked is not lost.
+
+**Redaction (A10):** one evidence string in v4.1 named an individual's personal folder path from the workbook's external links. It has been replaced everywhere (report, dashboard, findings data) with a role/folder description; no personal name or personal path appears in any v5 officer-facing document.
+
+Every string below was removed (or, for rule_reference fields, replaced by its neutral substantive text) by the A9 patches in `patches.json`. Nothing here is deleted from the record: it is preserved verbatim, with its finding ID (v4.1 / v4) and field, so the audit history remains reconstructable. This file is an internal appendix — it is not part of the officer-facing report.
+
+## F-049 (v4 F-063) — field: evidence
+
+```
+station chainages per source (corrected after deep-check red-team review)
+```
+
+## F-035 (v4 F-049) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C1) — PDF cost-table recomputation.
+```
+
+## F-036 (v4 F-050) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C2) — RECAP percentage build-up.
+```
+
+## F-037 (v4 F-051) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C3) — workbook structure-count reconciliation.
+```
+
+## F-038 (v4 F-052) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C4) — workbook structure-count reconciliation.
+```
+
+## F-039 (v4 F-053) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C5) — PDF table arithmetic.
+```
+
+## F-040 (v4 F-054) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C6) — PDF table arithmetic.
+```
+
+## F-041 (v4 F-055) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C7) — PDF table arithmetic.
+```
+
+## F-042 (v4 F-056) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C8) — PDF table arithmetic.
+```
+
+## F-043 (v4 F-057) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C9) — workbook rate consistency.
+```
+
+## F-044 (v4 F-058) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C11) — measurement-to-abstract trace.
+```
+
+## F-045 (v4 F-059) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C12) — measurement-sheet hygiene.
+```
+
+## F-046 (v4 F-060) — field: rule_reference
+
+```
+extended-pass deep sweep (Agent 1 candidate C13) — PDF table arithmetic.
+```
+
+## F-047 (v4 F-061) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-01) — defined-term consistency.
+```
+
+## F-048 (v4 F-062) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-02) — cross-table station identity.
+```
+
+## F-049 (v4 F-063) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-03) — cross-table station identity.
+```
+
+## F-050 (v4 F-064) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-04) — cross-report fact consistency.
+```
+
+## F-051 (v4 F-065) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-05) — internal fact consistency.
+```
+
+## F-052 (v4 F-066) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-06) — cross-report fact consistency.
+```
+
+## F-053 (v4 F-067) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-07) — internal fact consistency.
+```
+
+## F-054 (v4 F-068) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-08) — TCS description consistency.
+```
+
+## F-055 (v4 F-069) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-10) — TCS description consistency.
+```
+
+## F-056 (v4 F-070) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-09) — TCS description consistency.
+```
+
+## F-057 (v4 F-071) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-11) — cross-document count consistency.
+```
+
+## F-058 (v4 F-072) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-12) — template carry-over detection.
+```
+
+## F-059 (v4 F-073) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-13) — presentation hygiene.
+```
+
+## F-060 (v4 F-074) — field: rule_reference
+
+```
+extended-pass text consistency (Agent 2 candidate A2-14) — internal list consistency.
+```
+
+## F-086 (v4 F-100) — field: description
+
+```
+ Relation to v3: Root cause of F-035 (v3 compared only (A)-onward lines)
+```
+
+## F-087 (v4 F-101) — field: description
+
+```
+ Relation to v3: Root cause of F-035
+```
+
+## F-088 (v4 F-102) — field: description
+
+```
+ Relation to v3: Root cause of F-035
+```
+
+## F-089 (v4 F-103) — field: description
+
+```
+ Relation to v3: Extension/propagation of F-036 — integrate as propagation, not an independent finding
+```
+
+## F-090 (v4 F-104) — field: description
+
+```
+ Relation to v3: Distinct from F-009 (which covers RECAP (HAM) only)
+```
+
+## F-091 (v4 F-105) — field: description
+
+```
+ Relation to v3: New
+```
+
+## F-089 (v4 F-103) — field: description
+
+```
+integrate as propagation, not an independent finding (part of the Relation to v3 sentence)
+```
+
+## Appendix G — Table 10-1 vs RECAP (HAM): line-by-line reconciliation (B3)
+
+_Finding references in this appendix use v4.1 numbering (v4.1 F-034/035/036 = v5 F-033/034/035)._
+
+Sources: deep-check agent6 `money-chain-recomputation.md` (§9.2 propagation analysis, recomputed from the printed figures), agent2 `recap_lines.json`, and the v4.1 findings F-035/F-086/F-087/F-088 evidence. RECAP (HAM) and RECAP (EPC) carry **identical** sub-estimate lines (rows 4–20); they diverge only below row 21. Table 10-1's per-line values are known only for the three lines that differ (F-086/F-087/F-088) and for its printed totals; Table 14-1 states totals only (in Rs. crore, 2 dp). Cells that a source does not state at line level are marked "— (total only)" rather than filled by inference.
+
+## The 17 sub-estimate lines (Rs.)
+
+| # | Sub-estimate | RECAP (HAM) = RECAP (EPC) | Table 10-1 | Table 14-1 |
+|---|---|---|---|---|
+| 1 | MCW (Reconstruction) | 2,35,65,25,539.00 | agrees (see note) | — (total only) |
+| 2 | Service Road | 67,28,53,317.00 | agrees | — |
+| 3 | Drain | 31,62,82,902.00 | agrees | — |
+| 4 | Miscellaneous | 29,92,12,688.00 | agrees | — |
+| 5 | Traffic Signs & Markings | 11,20,43,522.70 | agrees | — |
+| 6 | RE Wall | 1,09,33,03,073.53 | agrees | — |
+| 8 | Grade Separated Structure | 66,77,49,148.14 | **66,95,97,807** (F-086: +18,48,658.86) | — |
+| 9A | Major Bridges | 54,22,01,717.00 | agrees | — |
+| 9B | Minor Bridges | 51,26,99,582.10 | agrees | — |
+| 10 | Culverts | 32,02,62,318.08 | agrees | — |
+| 11 | Toe Wall | 11,02,42,997.00 | agrees | — |
+| 12 | Breast Wall | 1,27,23,848.00 | agrees | — |
+| 13 | Retaining Wall | 62,85,96,798.00 | agrees | — |
+| 14 | Junction Development | 2,78,47,782.96 | **2,78,53,706** (F-088: +5,923.04) | — |
+| 15 | Highway Lighting | 6,92,39,694.00 | agrees | — |
+| 16 | MLFF Tolling (lump) | 15,00,00,000.00 | agrees | — |
+| 17 | Bus Bay | 90,10,982.00 | **78,84,312** (F-087: −11,26,670.00) | — |
+| | **Total Civil Cost** | **7,90,07,95,909.51** | **7,90,15,23,821** (printed total; its lines sum to Rs. 1 more) | **790.08 crore** ✓ agrees with RECAP |
+
+"Agrees" = agent6's line-by-line isolation: exactly three of Table 10-1's 17 lines differ from RECAP/their source abstracts; the other 14 agree at whole-rupee precision, carrying Rs. 0.59 of aggregate rounding across four lines. Table 14-1 (p.57) restates only the totals — Civil Cost excl. taxes 790.08 crore, Civil+Utility+Cess+GST 991.62 crore, TPC 1,252.58 crore, LA 52.69 crore, Utility 42.37 crore — all agreeing with RECAP (HAM) within tolerance.
+
+## The build-up below Total Civil Cost (Rs.)
+
+| Line | RECAP (HAM) | RECAP (EPC) | Table 10-1 | Table 14-1 |
+|---|---|---|---|---|
+| Labour Cess 1% | 7,90,07,959.10 | 7,90,07,959.10 | (in (A); cess Δ vs RECAP +7,278.90) | — |
+| Utility Shifting excl. GST | 42,37,28,813.56 | 42,37,28,813.56 | agrees in (A) build-up | 42.37 crore ✓ |
+| **(A)** | **8,40,35,32,682.16** | **8,40,35,32,682.16** | **8,40,42,67,873.00** | (implied by 991.62 − GST) |
+| GST 18% | 1,51,26,35,882.79 | 1,51,26,35,882.79 | 1,51,27,68,217.00 | — |
+| **(B)** | **9,91,61,68,564.95** | **9,91,61,68,564.95** | **9,91,70,36,090.00** | **991.62 crore** ✓ |
+| Financing block ii+iii+iv (HAM only) | 72,72,39,121.81 | — (no such block) | included in its (C) | 72.72 crore (PPT slide 36 basis) |
+| **(C)** | **10,64,34,07,686.77** | — | **10,64,43,41,823.00** | — |
+| Centages (D) | 83,61,51,501.88 | 83,61,51,501.88 | 83,62,24,653.00 | — |
+| Pre-construction (E) | 1,04,62,51,184.00 | 1,04,62,51,184.00 | 1,04,62,65,888.00 | LA 52.69 crore ✓ |
+| **Total Project Cost** | **12,52,58,10,372.64** | **11,79,85,71,250.83** | **12,52,68,32,365.00** | **1,252.58 crore** ✓ = RECAP (HAM) |
+
+## The (A)-gap of Rs. 7,35,190.84 — fully accounted
+
+Table 10-1 (A) − RECAP (A) = 8,40,42,67,873.00 − 8,40,35,32,682.16 = **Rs. 7,35,190.84**.
+
+| Component | Rs. | Traced to |
+|---|---|---|
+| Grade Separated Structure line (F-086) | +18,48,658.86 | Table 10-1 Sr.7 vs RECAP C10 / 'Grade Separator'!F40 |
+| Bus Bay line (F-087) | −11,26,670.00 | Table 10-1 Sr.17 vs RECAP C20 / 'Abs-Bus Bay'!F13 |
+| Junction Development line (F-088) | +5,923.04 | Table 10-1 Sr.14 vs RECAP C17 / 'Abs-Junction'!G17 |
+| **Subtotal — the three findings** | **+7,27,911.90** | |
+| Labour Cess @ 1% on Table 10-1's higher civil cost | +7,278.90 | cess is 1% of Total Civil Cost in both build-ups; Table 10-1 cess Rs. 7,90,15,238 (whole rupees, derived from its printed (A) − civil − utility) vs RECAP cess Rs. 7,90,07,959.10; agent6 §9.2 recomputes the same +7,278.90 from the printed figures |
+| **Residual** | **+0.04** | sub-rupee: whole-rupee rounding inside Table 10-1 (its printed lines carry paise-level differences of Rs. 0.59 in aggregate per agent6, and its printed civil total is Rs. 1 less than the sum of its own lines) |
+| **Total** | **+7,35,190.84** | ✓ closes exactly |
+
+**Conclusion on the "unexplained Rs. 7,278.94":** it is **not** an untraced line. Rs. 7,278.90 of it is the Labour Cess effect — cess is charged at 1% on the (already higher) Table 10-1 civil cost, so the three stale lines propagate into (A) twice: once directly and once through cess. The remaining **Rs. 0.04** is whole-rupee rounding inside Table 10-1 and is untraced at line level (it is below the Rs. 1 tolerance). Because the remainder *was* traced, the fallback sentence proposed in the fix list ("Rs. 7,278.94 (0.99% of the gap) remains untraced at line level…") should **not** be used; the correct report sentence is:
+
+> "The (A) difference of Rs. 7,35,190.84 between Table 10-1 and RECAP is fully explained: Rs. 7,27,911.90 from the three stale sub-estimate lines (F-086, F-087, F-088) and Rs. 7,278.90 from Labour Cess at 1% charged on Table 10-1's higher civil cost; the residual Rs. 0.04 is whole-rupee rounding inside Table 10-1."
+
+Downstream (agent6 §9.2, recomputed): the (A) gap propagates to GST (+1,32,334.21), (B) (+8,67,525.05), (C) (+9,34,136.23), (D) (+73,151.12), (E) (+14,704.00) and TPC (+10,21,992.36 = F-035). It propagates nowhere else: Table 14-1 and the PPT carry RECAP values.

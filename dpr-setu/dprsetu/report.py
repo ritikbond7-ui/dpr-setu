@@ -28,7 +28,7 @@ def _all_findings(outcomes: List[CheckOutcome]) -> List[Finding]:
 
 
 def validate_findings(findings: List[Finding]) -> None:
-    """Build-time validation (Round 5, fix A2): an empty officer-facing field
+    """Build-time validation (the review pass, fix A2): an empty officer-facing field
     is a build error, not a silent omission. Every finding must carry a
     title, a description, a suggested action and a rule/logic reference
     before any report is written."""

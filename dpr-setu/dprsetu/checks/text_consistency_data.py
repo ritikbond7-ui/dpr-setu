@@ -1,4 +1,4 @@
-"""Shared extraction helpers for the Round-3 text-consistency sweep.
+"""Shared extraction helpers for the extended-pass text-consistency sweep.
 
 Two sources the v2 suite did not parse:
 

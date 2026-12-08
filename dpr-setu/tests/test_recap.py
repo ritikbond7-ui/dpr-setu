@@ -51,7 +51,7 @@ def test_no_recap_not_exercised():
 
 
 # ---------------------------------------------------------------
-# Round-3 framing correction: the RECAP sub-estimate group is a
+# extended-pass framing correction: the RECAP sub-estimate group is a
 # numbering collision, not a shortfall (technical documentation §3).
 # ---------------------------------------------------------------
 

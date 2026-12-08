@@ -40,7 +40,7 @@ scanned and 84,287 formulas recalculated. Among them:
 | `dashboard.html` | The officer dashboard — open it in any browser; filter, search, record a decision per finding, export CSV / Observation Sheet. Works fully offline |
 | `dpr-setu/` | The complete source code + test suite (174 tests) — see `dpr-setu/README.md` |
 | `.github/workflows/docker-build.yml` | CI: builds the Docker image, runs the tests inside it, and smoke-runs the pipeline on a fixture DPR |
-| `round5/ws-e/Dockerfile.proposal` | The Dockerfile the CI workflow builds |
+| `docker/Dockerfile` | The Dockerfile the CI workflow builds |
 
 > **Note:** raw pipeline output is *not* the submission findings set — the
 > curated, frozen `findings.json` in this repo is. See the warning in

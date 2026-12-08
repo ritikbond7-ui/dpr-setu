@@ -41,7 +41,7 @@ def test_clean_workbook_has_no_findings():
 
 
 # ---------------------------------------------------------------
-# Round-3 framing corrections (QA): truncation notes on truncated
+# extended-pass framing corrections (QA): truncation notes on truncated
 # error-cell lists, and the duplicate-declaration collision framing.
 # ---------------------------------------------------------------
 
