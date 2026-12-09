@@ -287,3 +287,37 @@ presentation layer differs from the submitted copy, as in section 9.
   submitted dashboard copy carried a slightly different phrasing of
   that one evidence sentence. No title, action, severity or number
   changed anywhere.
+
+## 13. Corridor chainage strip (dashboard)
+
+Section 12 recorded a chainage strip as "considered and not built",
+because only a minority of findings carry a location. It has now been
+built on a different, honest basis: the strip's primary data is not the
+findings but the corridor itself.
+
+- **Structures (primary layer).** The dashboard now plots the 249
+  structures extracted from the sample DPR's Plan & Profile
+  structure-detail tables during the Schedule B reconciliation
+  (rasterise + OCR, double-verified: 180 of 181 Schedule B entries
+  located). 247 fall inside the design chainage (Ch. 116+670 to
+  Ch. 172+900) and are plotted by class — box culverts 106, pipe
+  culverts 63, minor bridges 44, pedestrian underpasses 10, light
+  vehicle underpasses 8, vehicular underpasses 6, major bridges 6,
+  foot over bridges 2, flyovers 2 — in proposed / existing /
+  section-not-stated lanes. The 2 extracted structures beyond the
+  design end chainage are not plotted, and the panel says so.
+- **Findings (secondary layer).** A finding is flagged on the strip
+  only where its own title or description states a chainage strictly
+  inside the corridor: 8 of the 99 findings (23 points). The panel
+  states plainly that most findings are cost or document issues
+  without a location and therefore do not appear.
+- **Verification.** The plotted structure chainages were compared
+  programmatically against the extraction file: the sets are exactly
+  equal (247 = 247), and the plotted finding chainages match an
+  independent restatement of the plotting rule. The dashboard
+  verification suite remains 12/12 and the test suite 202 passed;
+  headline counts and the compliance score are unchanged
+  (99 findings — Critical 0, Major 15, Minor 50, Advisory 34;
+  score 36.5). The submitted package is untouched; this is a
+  presentation-layer addition to the live dashboard only, as in
+  sections 9 and 12.
