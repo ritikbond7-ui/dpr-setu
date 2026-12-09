@@ -42,7 +42,7 @@ scanned and 84,287 formulas recalculated. Among them:
 | `findings-report.md` | The full findings report (99 evidence-linked findings) |
 | `findings.json` | The frozen, curated findings set (machine-readable) |
 | `dashboard.html` | The officer dashboard — open it in any browser; filter, search, record a decision per finding, export CSV / Observation Sheet. Works fully offline |
-| `dpr-setu/` | The complete source code + test suite (174 tests) — see `dpr-setu/README.md` |
+| `dpr-setu/` | The complete source code + test suite (202 tests) — see `dpr-setu/README.md` |
 | `docker/Dockerfile` | Dockerfile for the checker (proposal; CI workflow under `.github/workflows/` builds it, runs the tests inside the image, and smoke-runs the pipeline on a fixture DPR) |
 
 > **PDF editions:** the findings report and executive brief also exist as
