@@ -17,6 +17,43 @@ reviewing officer; **the officer decides**.
 **https://dpr-setu.vercel.app** — open it in any browser (no sign-in needed)
 to filter, search and review all 99 findings with their evidence.
 
+## Judge's quick view
+
+- **What it is:** a deterministic pre-audit engine for highway DPRs — it
+  re-reads the package's own numbers (every PDF page, every workbook formula,
+  every alignment element) and returns an evidence-linked findings worklist
+  for the reviewing officer. AI proposes → code verifies → the officer decides.
+- **Headline numbers:** **99 findings / 68 distinct root causes** —
+  Critical 0 · Major 15 · Minor 50 · Advisory 34. Coverage: 650/650 PDF
+  pages, 154,858 workbook cells scanned, 84,287 formulas recalculated,
+  343/343 horizontal alignment elements, 130/130 vertical curves and
+  100/100 superelevation groups recomputed. The dashboard also shows a
+  **compliance score of 36.5/100** — a triage indicator computed from the
+  severity counts by a formula printed next to the score, not a verdict.
+- **Top money catches:** a **Rs. 32.37 crore** utility-shifting gap
+  (a hard-coded `=500000000/1.18` in RECAP against the UTILITY sheet's
+  Rs. 10 crore); a corrected Total Project Cost of **Rs. 1,256.67 crore**
+  against the printed Rs. 1,252.58 crore (financing/IDC on the wrong base);
+  **Rs. 1,51,10,565** of measured U-turn work never abstracted; and a
+  **Rs. 60,78,408** GSB quantity billed twice.
+- **Verify in 2 minutes:** open the [live demo](https://dpr-setu.vercel.app)
+  (score and package inventory at the top, every finding's evidence one
+  click deep); see the [green CI run](https://github.com/ritikbond7-ui/dpr-setu/actions/runs/48220848803)
+  (Docker image builds, the test suite runs inside it, the pipeline
+  smoke-runs on a fixture DPR); the dashboard walkthrough GIF is in the
+  submitted package (`DemoWalkthrough.gif`); run the tests yourself —
+  `cd dpr-setu && python3 -m pytest tests -q` → **202 passed**. The
+  checker was also validated against 39 seeded defects: 22 caught overall,
+  **21 of 22 in the class it is designed to catch** (see
+  `IMPROVEMENTS.md`).
+- **Honest limitations:** the stated EIRR of 11.55% can be neither
+  reproduced nor refuted — the package carries no year-wise cash-flow
+  stream; the cess/GST build-up rules are verified on the sample package
+  but not yet on a foreign workbook; and one designed-class defect is
+  deliberately left partial, because isolating it would false-fire on a
+  spreadsheet-recalculation artefact. Full limitations:
+  `technical-documentation.md`.
+
 ## Headline result — NH-753B sample DPR (as provided by NHAI)
 
 **99 findings / 68 distinct root causes — Critical 0 · Major 15 · Minor 50 ·

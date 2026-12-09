@@ -241,3 +241,49 @@ part of the 99 submitted findings and has not been added to
 the RECAP recompute paths, the RECAP error-literal and stale-title
 sweeps, the TCS type-consistency rule, and the foreign-layout
 recognition).
+
+## 12. Judge-facing polish: score, verification basis, package inventory
+
+Three presentation features were added to the dashboard (repository
+copies and the live demo). None of them changes a finding: the 99
+findings, their titles, severities, evidence and actions are exactly as
+submitted, and the submitted package is untouched — only the dashboard's
+presentation layer differs from the submitted copy, as in section 9.
+
+- **Compliance score.** A single headline number computed
+  deterministically from the severity counts in `findings.json`:
+  score = 100 − (5 × Critical + 2 × Major + 0.5 × Minor + 0.25 ×
+  Advisory), floored at 0. The weights follow the severity rubric in the
+  findings report (§3.6). For the submitted set: 100 − (0 + 30 + 25 +
+  8.5) = **36.5 / 100**. The formula and the full arithmetic are printed
+  on the dashboard next to the score, labelled "Triage indicator — not
+  a verdict"; an independent script recomputes the score from
+  `findings.json` and confirms the displayed value exactly.
+- **Verification basis (confidence).** Each finding now carries a
+  Verification column (also in the CSV export) stating how it was
+  verified, assigned deterministically from its check family by the
+  generator — never by hand: *Recomputed exactly* (the check re-derives
+  the value arithmetically from the source data; 32 findings),
+  *Matched across two sources* (two independently stated values in the
+  package were compared; 30 findings), *Single-source observation*
+  (established within one document, or by absence from the package;
+  37 findings). The family mapping is documented on the dashboard
+  itself.
+- **Package inventory panel.** The dashboard now lists the sample
+  package's contents factually, from the run's document inventory:
+  the 15 documents present (with page/sheet counts) and the 5
+  components documented as absent by the completeness findings
+  F-001–F-005. It is labelled as package metadata, not findings.
+- **README quick view.** The repository README opens with a judge's
+  quick view: headline numbers, the top money catches, how to verify
+  the work in 2 minutes, and the honest limitations.
+- **Considered and not built:** a chainage strip plotting findings
+  along the 56.230 km project length. Only 10 of the 99 findings carry
+  a locatable in-range chainage, and several of those are the project
+  endpoints rather than finding locations — a strip would overstate
+  the location coverage, so it was left out.
+- One wording alignment: F-048's evidence detail in the dashboard now
+  matches `findings.json` verbatim (the single source of truth); the
+  submitted dashboard copy carried a slightly different phrasing of
+  that one evidence sentence. No title, action, severity or number
+  changed anywhere.
