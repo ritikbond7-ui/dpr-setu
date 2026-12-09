@@ -46,3 +46,29 @@ def test_agreeing_lengths_produce_no_finding():
 def test_missing_inputs_not_exercised():
     outcome = boq_drawing.run(make_corpus())
     assert not outcome.exercised
+
+
+# ---------------------------------------------------------------
+# Round-2: workbook TCS Schedule internal consistency — one lane
+# configuration, one base cross-section type.
+# ---------------------------------------------------------------
+
+def _seg(frm, to, code, desc):
+    return {"row": 1, "from": float(frm), "to": float(to), "length": None,
+            "code": code, "desc": desc}
+
+
+def test_desc_type_conflicts_variants_agree():
+    segs = [_seg(0, 100, "TCS-2", "VUP approach"),
+            _seg(100, 200, "TCS-2A", "VUP approach"),
+            _seg(200, 300, "TCS-1", "Open country widening")]
+    assert boq_drawing._desc_type_conflicts(segs) == {}
+
+
+def test_desc_type_conflicts_catches_type_swap():
+    segs = [_seg(0, 100, "TCS-1", "Open country widening"),
+            _seg(100, 200, "TCS-3", "Open country widening"),
+            _seg(200, 300, "TCS-3", "Built-up widening")]
+    conflicts = boq_drawing._desc_type_conflicts(segs)
+    assert list(conflicts) == ["open country widening"]
+    assert sorted(conflicts["open country widening"]) == ["1", "3"]

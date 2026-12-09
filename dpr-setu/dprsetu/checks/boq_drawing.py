@@ -113,10 +113,10 @@ def _workbook_tcs_sheet(wb):
             continue
         frm, to, length, code = row[1], row[2], row[3], row[4]
         if isinstance(frm, (int, float)) and isinstance(to, (int, float)) and code:
+            desc = str(row[5]) if len(row) > 5 and row[5] else ""
             segs.append({"row": r_idx + 1, "from": float(frm), "to": float(to),
                          "length": float(length) if isinstance(length, (int, float)) else None,
-                         "code": str(code).strip()})
-            desc = str(row[5]) if len(row) > 5 and row[5] else ""
+                         "code": str(code).strip(), "desc": desc})
             if re.search(r"6-lane|six lane", desc, re.I):
                 six_lane += 1
     if not segs:
@@ -127,6 +127,28 @@ def _workbook_tcs_sheet(wb):
     return {"segments": segs, "agg": dict(agg), "six_lane_rows": six_lane,
             "span": (min(s["from"] for s in segs), max(s["to"] for s in segs)),
             "total": sum(s["to"] - s["from"] for s in segs)}
+
+
+def _desc_type_conflicts(segments):
+    """Lane-configuration descriptions in the workbook's TCS Schedule sheet
+    that carry more than one *base* cross-section type.
+
+    The lane-configuration text defines the cross-section, so identical
+    descriptions must carry the same type. Letter-suffixed variants
+    (TCS-2A of TCS-2) count as the same base type — the sample sheet
+    itself uses them that way. Returns {normalised_desc: {base: [(code,
+    segment), ...]}} restricted to conflicting descriptions.
+    """
+    by_desc = {}
+    for s in segments:
+        desc = " ".join((s.get("desc") or "").split()).lower()
+        code = (s.get("code") or "").strip()
+        if not desc or not code:
+            continue
+        m = re.search(r"\d+", code)
+        base = m.group(0) if m else code.lower()
+        by_desc.setdefault(desc, {}).setdefault(base, []).append((code, s))
+    return {d: b for d, b in by_desc.items() if len(b) > 1}
 
 
 def _drawing_layers(corpus):
@@ -259,6 +281,38 @@ def run(corpus: Corpus) -> CheckOutcome:
             ))
         else:
             outcome.note += "B: workbook 'TCS Schedule' sheet agrees with the issued schedule. "
+        # Internal consistency of the workbook sheet itself: one lane
+        # configuration, one base cross-section type.
+        for desc, bases in sorted(_desc_type_conflicts(sheet["segments"]).items()):
+            outcome.examined += 1
+            detail = "; ".join(
+                f"{code} at chainage {s['from']:,.0f}–{s['to']:,.0f}"
+                for base in sorted(bases) for code, s in bases[base])
+            outcome.findings.append(Finding(
+                check=CHECK,
+                title=("Workbook TCS schedule gives one lane configuration two "
+                       "different cross-section types"),
+                description=(
+                    f"In the workbook's own 'TCS Schedule' sheet, segments "
+                    f"described identically ('{desc[:110]}') are assigned "
+                    f"different base cross-section types: {detail}. The lane "
+                    f"configuration defines the cross-section, so one of the "
+                    f"type assignments is wrong; quantities measured against "
+                    f"the wrong type would be priced on the wrong section."
+                ),
+                severity="Advisory",
+                evidence=[Evidence(
+                    document=wb.info.name, location="sheet 'TCS Schedule'",
+                    detail=detail,
+                    values={"description": desc[:110],
+                            "base_types": sorted(bases),
+                            "types": sorted({c for v in bases.values()
+                                              for c, _s in v})})],
+                suggested_action=("Correct the TCS type of the mislabelled "
+                                  "segment(s) so each lane configuration "
+                                  "carries a single cross-section type."),
+                rule_reference="BOQ-drawing quantity reconciliation (proposal Check 2).",
+            ))
     else:
         outcome.note += "B: no parseable 'TCS Schedule' sheet in the workbook. "
 

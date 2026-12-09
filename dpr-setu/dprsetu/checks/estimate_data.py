@@ -102,6 +102,12 @@ def estimate_workbook(corpus: Corpus):
     for name, wb in corpus.workbooks.items():
         if "cost estimate" in name.lower():
             return name, wb
+    # Foreign packages (no RECAP sheet, no 'cost estimate' name): recognise
+    # a workbook by a generically detectable BOQ item table, so a tender
+    # BOQ from another PWD system can still be checked (round-2 adapter).
+    for name, wb in corpus.workbooks.items():
+        if any(_boq_header(rows) for rows in wb.sheets.values()):
+            return name, wb
     return None, None
 
 
@@ -153,6 +159,141 @@ def _header_row(rows) -> Optional[int]:
         if "sr" in joined and "amount" in joined and ("quantity" in joined or "qty" in joined):
             return i
     return None
+
+
+def _boq_header(rows):
+    """Detect a generic BOQ / estimate item-table header (foreign layouts).
+
+    A header row names Quantity, Rate and Amount columns (serial and
+    description columns are picked up when present). This is deliberately
+    separate from ``_header_row``: that detector is calibrated to the DPR
+    family this pipeline was built on, while this one exists so a tender
+    BOQ from another system (e.g. a state PWD's TENDER_ITEM_UPLOAD sheet,
+    header row 11: SERIAL No. | ... | Rate | Quantity | Amount) can be
+    recognised without any manual column mapping. Returns
+    (row_index, {qty, rate, amount, sr, desc}) or None.
+    """
+    for i, row in enumerate(rows[:40]):
+        col = {}
+        for idx, cell in enumerate(row):
+            if not isinstance(cell, str):
+                continue
+            t = " ".join(cell.lower().split())
+            if "quantity" in t or t == "qty":
+                col.setdefault("qty", idx)
+            elif t == "rate" or t.startswith("rate ") or t.startswith("rate("):
+                col.setdefault("rate", idx)
+            elif "amount" in t:
+                col.setdefault("amount", idx)
+            elif t.startswith("sr") or "serial" in t:
+                col.setdefault("sr", idx)
+            elif "description" in t:
+                col.setdefault("desc", idx)
+        if {"qty", "rate", "amount"} <= set(col):
+            return i, col
+    return None
+
+
+def _say_in_rupees(raw, say_row, amt_idx, formula_rows, sheet):
+    """A 'Say' figure may be stated in a smaller unit than rupees (the
+    CHEPS BOQ states it in lakhs: ``=+J75/100000``). Determine the scale
+    from the Say cell's own formula when it divides or multiplies by a
+    power of ten; otherwise infer the unique power-of-ten scale that
+    makes the figure agree with the sheet's own total (a Say figure is
+    the total rounded in its stated unit, so exactly one scale can
+    agree). Returns the figure in rupees."""
+    if formula_rows is not None and say_row is not None \
+            and say_row - 1 < len(formula_rows):
+        frow = formula_rows[say_row - 1]
+        f = frow[amt_idx] if amt_idx < len(frow) else None
+        if isinstance(f, str):
+            m = re.search(r"/\s*(100000|1000)\b", f)
+            if m:
+                return raw * int(m.group(1))
+            m = re.search(r"\*\s*(100000|1000)\b", f)
+            if m:
+                return raw / int(m.group(1))
+    total = sheet.stated_total if sheet.stated_total is not None else sheet.items_sum
+    if total:
+        for scale in (1, 1000, 100000):
+            if abs(raw * scale - total) <= max(2.0, 0.005 * scale):
+                return raw * scale
+    return raw
+
+
+def parse_boq_sheet(name: str, rows, formula_rows=None) -> Optional[AbstractSheet]:
+    """Parse a foreign BOQ / estimate sheet (generic header detection)
+    into an AbstractSheet, so the estimate-arithmetic rules exercise on
+    it without manual mapping. Mirrors parse_abstract's structure: item
+    rows under the header, a Total row (label starting 'total', value in
+    the Amount column), and a 'Say' row (unit-aware, see _say_in_rupees).
+    Returns None when the sheet is not a recognisable item table."""
+    found = _boq_header(rows)
+    if not found:
+        return None
+    hdr, col = found
+    title = ""
+    for row in rows[:hdr]:
+        for cell in row:
+            if isinstance(cell, str) and len(cell.strip()) > 25:
+                title = cell.strip()
+                break
+        if title:
+            break
+    sheet = AbstractSheet(sheet=name, sub_no=None, title=title or name)
+    total_candidates = []
+    say_raw, say_row = None, None
+    for r in range(hdr + 1, len(rows)):
+        row = rows[r]
+        if any(isinstance(c, str) and _SUB_RE.search(c) for c in row):
+            break
+
+        def cell(key):
+            idx = col.get(key)
+            return to_number(row[idx]) if idx is not None and idx < len(row) else None
+
+        label = None
+        for c in row:
+            if isinstance(c, str):
+                t = " ".join(c.split()).lower()
+                if t and len(t) <= 30:
+                    label = t
+                    break
+        amount = cell("amount")
+        if label is not None and label.startswith("total"):
+            if amount is not None and amount > 0:
+                total_candidates.append((r + 1, amount))
+            continue
+        if label is not None and label.startswith("say"):
+            if amount is not None:
+                say_raw, say_row = amount, r + 1
+            continue
+        sr, qty, rate = cell("sr"), cell("qty"), cell("rate")
+        if sr is None and qty is None:
+            continue
+        desc = ""
+        for c in row:
+            if isinstance(c, str) and len(c) > len(desc):
+                desc = c
+        is_formula = False
+        if amount is None and formula_rows is not None and r < len(formula_rows):
+            fcell = formula_rows[r][col["amount"]] if col["amount"] < len(formula_rows[r]) else None
+            is_formula = isinstance(fcell, str) and fcell.startswith("=")
+        sheet.items.append(AbstractItem(sr=sr, quantity=qty, rate=rate, amount=amount,
+                                        row=r + 1, description=desc[:90],
+                                        amount_is_formula=is_formula))
+    if len(sheet.items) < 3:
+        return None
+    if total_candidates:
+        if sheet.items_sum > 0:
+            sheet.total_row, sheet.stated_total = min(
+                total_candidates, key=lambda rv: abs(rv[1] - sheet.items_sum))
+        else:
+            sheet.total_row, sheet.stated_total = max(total_candidates, key=lambda rv: rv[1])
+    if say_raw is not None:
+        sheet.say_total = _say_in_rupees(say_raw, say_row, col["amount"],
+                                         formula_rows, sheet)
+    return sheet
 
 
 def parse_abstract(name: str, rows, formula_rows=None) -> Optional[AbstractSheet]:
@@ -315,15 +456,28 @@ def parse_estimate(corpus: Corpus):
     recaps: Dict[str, RecapSheet] = {}
     if wb is None:
         return abstracts, recaps
+    # Generic mode: the workbook was recognised by its BOQ item table
+    # alone (no RECAP sheet, no 'cost estimate' name) — a foreign tender
+    # BOQ. Only then are non-family sheets offered to the generic parser;
+    # on DPR-family packages nothing changes.
+    generic = not any(s.strip().upper().startswith("RECAP") for s in wb.sheets) \
+        and "cost estimate" not in (_name or "").lower()
     for sheet_name, rows in wb.sheets.items():
         if sheet_name.strip().lower().startswith("abs"):
             parsed = parse_abstract(sheet_name, rows, wb.formula_sheets.get(sheet_name))
             if parsed:
                 abstracts.append(parsed)
+                continue
         if sheet_name.strip().upper().startswith("RECAP"):
             parsed = parse_recap(sheet_name, rows)
             if parsed:
                 recaps[sheet_name] = parsed
+                continue
+        if generic:
+            parsed = parse_boq_sheet(sheet_name, rows,
+                                     wb.formula_sheets.get(sheet_name))
+            if parsed:
+                abstracts.append(parsed)
     return abstracts, recaps
 
 

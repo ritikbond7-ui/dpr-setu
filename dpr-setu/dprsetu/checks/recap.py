@@ -16,6 +16,23 @@ civil cost; (A) = civil + cess + utility; GST = 18% of (A); and the final
 Total Project Cost tested against the formula printed in its own label —
 if the amount equals the labelled sum *minus one component*, the label (or
 the total) is wrong, and both computations are shown.
+
+Layer 3 — verify every RECAP amount against the computation the sheet
+itself declares, reading the *formula view* as well as the cached values:
+
+* a cell that still carries a formula must carry the value that formula
+  produces from the workbook's current values (a stale cache, or a formula
+  edited without the amount following, is reported) — single-reference
+  feeder cells are Layer 1's domain and are skipped here;
+* a cell whose formula has been replaced by a hard-coded constant is
+  tested against the computation its label declares: a rate line
+  ("Contingencies @ 1% on (A)") against that rate applied to the labelled
+  base, and a total whose label lists roman-numeral components
+  ("Total Centages (ii+iii+iv+v)") against the sum of those components.
+
+Precedents whose cached value is an error string are recomputed from
+their own formulas (``formula_eval``), so a broken cache upstream does
+not mask a wrong constant downstream.
 """
 
 from __future__ import annotations
@@ -24,10 +41,12 @@ from typing import TYPE_CHECKING
 
 import re
 
-from ..common import (fmt_money, mismatch_note, money_close_chain,
-                      money_close_exact, money_mismatch_kind)
+from ..common import (fmt_money, is_error_value, mismatch_note,
+                      money_close_chain, money_close_exact,
+                      money_mismatch_kind, to_number)
 from ..model import CheckOutcome, Evidence, Finding
 from .estimate_data import declared_sub_numbers, estimate_workbook, parse_estimate
+from .formula_eval import evaluate_formula
 
 if TYPE_CHECKING:  # annotation only; avoids a runtime import cycle
     from ..ingest import Corpus
@@ -37,6 +56,232 @@ CHECK = "recap-consistency"
 
 _COMPONENT_KEYS = {"A": "a_total", "B": "b_total", "C": "c_total",
                    "D": "d_centages", "E": "e_precon"}
+
+
+# ----------------------------------------------------------------------
+# Layer 3: formula / label recompute of individual RECAP amounts.
+# ----------------------------------------------------------------------
+
+_SINGLE_REF_RE = re.compile(
+    r"^=\+?(?:'[^']+'|[A-Za-z0-9_.]+)!\$?[A-Za-z]{1,3}\$?\d+$"
+    r"|^=\+?\$?[A-Za-z]{1,3}\$?\d+$")
+_RATE_LABEL_RE = re.compile(r"@\s*([\d.]+)\s*%\s*(?:on|of)\s*\(([A-E])\)", re.I)
+_NUMERAL = r"(?:i{1,3}|iv|v|vi{0,3}|ix|x|xi{0,3})"
+_SUM_LABEL_RE = re.compile(r"\((" + _NUMERAL + r"(?:\+" + _NUMERAL + r")*)\)")
+_MARKER_LETTER_RE = re.compile(r"\(([A-E])\)")
+_MARKER_NUMERAL_RE = re.compile(_NUMERAL)
+
+
+def _col_letter(idx0: int) -> str:
+    """0-based column index -> spreadsheet letters."""
+    out, n = "", idx0 + 1
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        out = chr(65 + rem) + out
+    return out
+
+
+class _RecapResolver:
+    """``formula_eval`` resolver over a WorkbookDoc.
+
+    Returns the cached value when it is usable; when the cache holds an
+    error string (or nothing), the value the cell's own formula produces
+    is computed recursively (cycle-guarded, memoised) — so a precedent
+    whose cache is broken does not make every downstream amount
+    unverifiable.
+    """
+
+    def __init__(self, wb):
+        self.sheets = wb.sheets
+        self.formulas = wb.formula_sheets or {}
+        self.memo = {}
+        self.busy = set()
+
+    def resolve(self, sheet, coord):
+        key = (sheet, coord)
+        if key in self.memo:
+            return self.memo[key]
+        m = re.fullmatch(r"([A-Z]+)(\d+)", coord or "")
+        if not m:
+            return None
+        col = 0
+        for ch in m.group(1):
+            col = col * 26 + (ord(ch) - 64)
+        r, c = int(m.group(2)) - 1, col - 1
+        rows = self.sheets.get(sheet) or []
+        cached = rows[r][c] if 0 <= r < len(rows) and 0 <= c < len(rows[r]) else None
+        if isinstance(cached, bool):
+            return None
+        if isinstance(cached, (int, float)):
+            return float(cached)
+        if isinstance(cached, str) and cached.strip() and not is_error_value(cached):
+            return cached
+        frows = self.formulas.get(sheet) or []
+        f = frows[r][c] if 0 <= r < len(frows) and 0 <= c < len(frows[r]) else None
+        if isinstance(f, str) and f.startswith("=") and key not in self.busy:
+            self.busy.add(key)
+            try:
+                v = evaluate_formula(f, sheet, self.resolve)
+            finally:
+                self.busy.discard(key)
+            if isinstance(v, (int, float)):
+                self.memo[key] = float(v)
+            return v
+        return None
+
+
+def _recompute_severity(stated: float, expected: float) -> str:
+    diff = abs(stated - expected)
+    return "Major" if diff > 10000 or (expected and diff > 0.01 * abs(expected)) \
+        else "Minor"
+
+
+def _layer3_recompute(wb_name, wb, recap_name, outcome: CheckOutcome) -> None:
+    """Layer 3 (see module docstring): per-cell recompute of RECAP amounts."""
+    if wb is None:
+        return
+    rows = wb.sheets.get(recap_name) or []
+    frows = wb.formula_sheets.get(recap_name) or []
+    amt_col = 2  # same Amount (Rs.) detection as parse_recap
+    for row in rows[:6]:
+        for idx, cell in enumerate(row):
+            if isinstance(cell, str) and "amount" in cell.lower() \
+                    and "rs" in cell.lower() and "cr" not in cell.lower():
+                amt_col = idx
+                break
+    resolver = _RecapResolver(wb)
+    letter_row, numeral_row = {}, {}
+    for r, row in enumerate(rows):
+        if not row or not isinstance(row[0], str):
+            continue
+        mk = row[0].strip()
+        m = _MARKER_LETTER_RE.fullmatch(mk)
+        if m:
+            letter_row[m.group(1)] = r
+        else:
+            tok = mk.lower().rstrip(".")
+            if _MARKER_NUMERAL_RE.fullmatch(tok):
+                numeral_row[tok] = r
+
+    def amount_at(r):
+        return resolver.resolve(recap_name, f"{_col_letter(amt_col)}{r + 1}")
+
+    for r, row in enumerate(rows):
+        if amt_col >= len(row):
+            continue
+        stated = to_number(row[amt_col])
+        if stated is None:
+            continue
+        label = str(row[1]) if len(row) > 1 and isinstance(row[1], str) else ""
+        fcell = frows[r][amt_col] if r < len(frows) and amt_col < len(frows[r]) else None
+        has_formula = isinstance(fcell, str) and fcell.startswith("=")
+        loc = f"sheet '{recap_name}', row {r + 1}"
+        if has_formula:
+            if _SINGLE_REF_RE.match(fcell.strip()):
+                continue  # feeder / identity cell: Layer 1's domain
+            recomputed = evaluate_formula(fcell, recap_name, resolver.resolve)
+            if not isinstance(recomputed, (int, float)):
+                continue
+            outcome.examined += 1
+            if money_close_exact(stated, recomputed):
+                continue
+            outcome.findings.append(Finding(
+                check=CHECK,
+                title=(f"RECAP amount disagrees with the value its own formula "
+                       f"produces — {recap_name} row {r + 1}"),
+                description=(
+                    f"{recap_name} row {r + 1} ('{label}') carries "
+                    f"{fmt_money(stated)} in the Amount column, but its own "
+                    f"formula ({fcell}) evaluates to {fmt_money(recomputed)} "
+                    f"from the workbook's current values (difference "
+                    f"{fmt_money(stated - recomputed)})."
+                    + mismatch_note(recomputed, stated)),
+                severity=_recompute_severity(stated, recomputed),
+                evidence=[Evidence(document=wb_name, location=loc, detail=label,
+                                   values={"stated": stated,
+                                           "recomputed": recomputed,
+                                           "formula": fcell})],
+                suggested_action=("Recalculate the workbook and correct whichever "
+                                  "of the formula or the carried amount is wrong, "
+                                  "so the RECAP amount is the value its formula "
+                                  "produces."),
+                rule_reference="Estimate arithmetic (proposal Check 3).",
+            ))
+            continue
+        # No formula: the amount is a hard-coded constant. Test it against
+        # the computation its own label declares.
+        low = label.lower()
+        m = _RATE_LABEL_RE.search(label)
+        if m and "p.a." not in low and "with gst" not in low and "for " not in low:
+            base_r = letter_row.get(m.group(2).upper())
+            base = amount_at(base_r) if base_r is not None else None
+            if isinstance(base, (int, float)):
+                expected = float(m.group(1)) / 100.0 * base
+                outcome.examined += 1
+                if not money_close_exact(stated, expected):
+                    outcome.findings.append(Finding(
+                        check=CHECK,
+                        title=(f"RECAP amount disagrees with the rate declared in "
+                               f"its own label — {recap_name} row {r + 1}"),
+                        description=(
+                            f"{recap_name} row {r + 1} ('{label}') is a hard-coded "
+                            f"amount of {fmt_money(stated)} — the cell carries no "
+                            f"formula. Its label declares {m.group(1)}% on "
+                            f"({m.group(2).upper()}), and ({m.group(2).upper()}) is "
+                            f"{fmt_money(base)}, so the line should be "
+                            f"{fmt_money(expected)} (difference "
+                            f"{fmt_money(stated - expected)})."
+                            + mismatch_note(expected, stated)),
+                        severity=_recompute_severity(stated, expected),
+                        evidence=[Evidence(document=wb_name, location=loc, detail=label,
+                                           values={"stated": stated,
+                                                   "expected": expected,
+                                                   "rate_percent": float(m.group(1)),
+                                                   "base_marker": m.group(2).upper(),
+                                                   "base_amount": base})],
+                        suggested_action=("Restore the formula or correct the "
+                                          "hard-coded amount so the line equals "
+                                          "the rate its label declares, applied to "
+                                          "the labelled base."),
+                        rule_reference="Estimate arithmetic (proposal Check 3).",
+                    ))
+            continue
+        m = _SUM_LABEL_RE.search(label)
+        if m:
+            parts = []
+            ok = True
+            for tok in m.group(1).split("+"):
+                comp_r = numeral_row.get(tok)
+                v = amount_at(comp_r) if comp_r is not None else None
+                if not isinstance(v, (int, float)):
+                    ok = False
+                    break
+                parts.append(v)
+            if ok:
+                expected = sum(parts)
+                outcome.examined += 1
+                if not money_close_exact(stated, expected):
+                    outcome.findings.append(Finding(
+                        check=CHECK,
+                        title=(f"RECAP total disagrees with the sum of its "
+                               f"labelled components — {recap_name} row {r + 1}"),
+                        description=(
+                            f"{recap_name} row {r + 1} ('{label}') is a hard-coded "
+                            f"total of {fmt_money(stated)} — the cell carries no "
+                            f"formula. Its label lists components "
+                            f"({m.group(1)}), which sum to {fmt_money(expected)} "
+                            f"(difference {fmt_money(stated - expected)})."
+                            + mismatch_note(expected, stated)),
+                        severity=_recompute_severity(stated, expected),
+                        evidence=[Evidence(document=wb_name, location=loc, detail=label,
+                                           values={"stated": stated,
+                                                   "recomputed_sum": expected,
+                                                   "components": m.group(1)})],
+                        suggested_action=("Restore the SUM formula or correct the "
+                                          "hard-coded total so it equals the sum "
+                                          "of the components its label lists."),
+                        rule_reference="Estimate arithmetic (proposal Check 3).",
+                    ))
 
 
 def _label_name(text: str) -> str:
@@ -121,7 +366,7 @@ def run(corpus: Corpus) -> CheckOutcome:
         outcome.note = "No RECAP sheet could be parsed in the estimate workbook."
         return outcome
     outcome.exercised = True
-    wb_name, _wb = estimate_workbook(corpus)
+    wb_name, wb = estimate_workbook(corpus)
     declared = declared_sub_numbers(corpus)
     by_no = {}
     for ab in abstracts:
@@ -316,4 +561,6 @@ def run(corpus: Corpus) -> CheckOutcome:
                             suggested_action="Correct the label or the total so the final project cost is unambiguous.",
                             rule_reference="Estimate arithmetic (proposal Check 3).",
                         ))
+        # ---- Layer 3: per-cell formula / label recompute
+        _layer3_recompute(wb_name, wb, recap_name, outcome)
     return outcome

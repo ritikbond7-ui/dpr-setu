@@ -92,3 +92,53 @@ def test_duplicate_declaration_without_recap_match_stays_generic():
     hits = [f for f in outcome.findings
             if f.title.startswith("Two abstract sheets declare")]
     assert len(hits) == 1 and hits[0].severity == "Major"
+
+
+# ---------------------------------------------------------------
+# Round-2 sweeps: error-literal formulas in RECAP sheets, and stale
+# sub-estimate declaration titles fed by formula from a source sheet.
+# ---------------------------------------------------------------
+
+def test_error_literal_formula_in_recap_flagged():
+    sheets = estimate_sheets()
+    formulas = {k: [list(r) for r in v] for k, v in sheets.items()}
+    formulas["RECAP"][5][2] = "=#REF!"
+    outcome = hygiene.run(make_corpus(workbooks=[
+        wb_doc("Cost Estimate.xlsx", sheets, formula_sheets=formulas)]))
+    hits = [f for f in outcome.findings if "error literal" in f.title]
+    assert len(hits) == 1 and hits[0].severity == "Minor"
+    assert hits[0].evidence[0].values["cells"] == ["R6C3"]
+
+
+def test_error_literal_formula_outside_recap_not_in_this_sweep():
+    sheets = estimate_sheets()
+    formulas = {k: [list(r) for r in v] for k, v in sheets.items()}
+    formulas["Abs-Road"][2][4] = "=#REF!"
+    outcome = hygiene.run(make_corpus(workbooks=[
+        wb_doc("Cost Estimate.xlsx", sheets, formula_sheets=formulas)]))
+    assert [f for f in outcome.findings if "error literal" in f.title] == []
+
+
+def test_stale_declaration_title_flagged():
+    sheets = estimate_sheets()
+    sheets["Mes-Road"] = [["Sub Estimate No. 9 : Road Works"]]
+    sheets["Abs-Road"][0] = [None, "Sub Estimate No. 1 : Road Works"]
+    formulas = {k: [list(r) for r in v] for k, v in sheets.items()}
+    formulas["Abs-Road"][0] = [None, "=+'Mes-Road'!A1"]
+    outcome = hygiene.run(make_corpus(workbooks=[
+        wb_doc("Cost Estimate.xlsx", sheets, formula_sheets=formulas)]))
+    hits = [f for f in outcome.findings if "declaration is stale" in f.title]
+    assert len(hits) == 1
+    assert hits[0].evidence[0].values["declared_here"] == "1"
+    assert hits[0].evidence[0].values["declared_at_source"] == "9"
+
+
+def test_agreeing_declaration_title_silent():
+    sheets = estimate_sheets()
+    sheets["Mes-Road"] = [["Sub Estimate No. 1 : Road Works"]]
+    sheets["Abs-Road"][0] = [None, "Sub Estimate No. 1 : Road Works"]
+    formulas = {k: [list(r) for r in v] for k, v in sheets.items()}
+    formulas["Abs-Road"][0] = [None, "=+'Mes-Road'!A1"]
+    outcome = hygiene.run(make_corpus(workbooks=[
+        wb_doc("Cost Estimate.xlsx", sheets, formula_sheets=formulas)]))
+    assert [f for f in outcome.findings if "declaration is stale" in f.title] == []

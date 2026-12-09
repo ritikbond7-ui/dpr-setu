@@ -127,3 +127,117 @@ results are recorded.
   writes the dashboard itself, and the Dockerfile now reflects that.
   The `dpr-setu-docker` workflow builds the image, runs the test suite
   inside it, and smoke-runs the pipeline on every push.
+- The workflow is green: run #3 (2026-12-09) built the image from
+  `docker/Dockerfile`, ran the test suite inside the container and
+  passed a fixture smoke run (43 s; run artifact `dpr-setu-ci-logs`).
+  The Dockerfile header now records that verified run.
+
+## 7. Recall, second round: 17/39 → 22/39
+
+The same 39-defect suite, the same injector, the same defect set. Three
+check families that did not exist are now coded, and the harness's
+recompute step uses a general formula evaluator instead of a four-form
+subset:
+
+- **RECAP arithmetic recompute.** Every RECAP amount cell is now
+  verified against its own formula evaluated over current values, and a
+  hard-coded amount is verified against the rate its label declares
+  ("Contingencies @ 1% on (A)") or against the sum of the components
+  its label lists ("Total Centages (ii+iii+iv+v)"). This catches the
+  two remaining RECAP defects: a contingencies line replaced by a
+  constant ten times too large, and a centages total replaced by a
+  digit-swapped constant (a ₹9 change that looser tolerances had
+  swallowed).
+- **Workbook TCS type consistency.** Segments of the workbook's own
+  TCS Schedule that carry an identical description must carry the same
+  base cross-section type (a letter suffix is a legitimate variant).
+  This catches a segment whose type was changed from TCS-1 to TCS-3
+  under an unchanged description.
+- **Broken-formula isolation in RECAP sheets.** A RECAP formula cell
+  whose formula is itself an error literal is now reported by cell,
+  which isolates the injected `#REF!` break instead of leaving it
+  inside a grouped error count.
+- **Stale sub-estimate declarations.** Where an abstract sheet's title
+  is a formula pulling the measurement sheet's title, the two declared
+  sub-estimate numbers must agree; this names the sheet whose title
+  still declares No. 14 after its source was re-declared No. 17. (A
+  general duplicate-declaration rule is not possible on this workbook:
+  it genuinely reuses the same numbers for different works across
+  parallel estimate generations, so any such rule would false-fire on
+  the real package.)
+
+| Measure | Round 1 | Round 2 |
+|---|---|---|
+| Defects caught | 17 / 39 | **22 / 39** |
+| Designed-class defects caught | 17 / 22 | **21 / 22** |
+| Money digit-swap defects caught | 9 / 10 | **10 / 10** |
+| Partially detected | 3 | **1** |
+
+The one remaining partial is a `#N/A` break in a supporting alignment
+sheet: it moves the grouped error count, but the cell cannot be
+isolated without also flagging a recalculation artefact that the
+defect-free control copy carries in the same workbook, so the suite
+keeps it as a partial rather than trading a false positive for a catch.
+The four harness-artefact findings from round 1 still appear, but the
+recalculation-broken cells inside them fell from 32 to 15 (the general
+evaluator repairs more downstream values); the defect-free control copy
+still reproduces the baseline finding-for-finding, and a full run over
+the sample package still yields exactly the submitted pipeline output
+(71 findings curated, 74 raw, content-identical).
+
+One harness defect found and fixed along the way: the recompute step
+could silently repair an injected defect itself when the defect was a
+formula replaced by an error literal (it recomputed the cell from the
+original formula text). Seed cells are now never recomputed.
+
+## 8. Automatic recognition of foreign estimate layouts
+
+Section 5's caveat is closed. The pipeline now recognises a foreign
+estimate workbook without any manual mapping: when a package contains
+no RECAP sheet and no DPR-family estimate name, the first workbook
+whose sheets carry a recognisable BOQ header (a row naming Quantity,
+Rate and Amount columns) is parsed generically — items, stated total
+and the "Say" figure, whose unit (rupees, thousands or lakhs) is taken
+from the Say cell's own formula or inferred from the total it must
+match. On the unmodified CHEPS BOQ of section 5 the pipeline now
+exercises the money rules by itself and reproduces the adapted run
+exactly: 63 items parsed (62 priced), stated total ₹426,154,639 equal
+to the items sum, "Say" figure equal after lakh conversion, the PAC
+cell verified as Say = Total, zero findings. Recognition is inactive
+on DPR-family packages, so the sample-package output is unchanged.
+
+The percentage add-on rules (Labour Cess, GST, component build-up)
+remain unexercised on foreign data: no public road-works workbook
+carrying those build-up lines could be obtained — the tender portals
+that publish such BOQs serve them only inside interactive,
+session-bound download flows. The rules remain validated on the
+sample package, where the RECAP build-up lines exist.
+
+## 9. Dashboard: officer decisions are portable
+
+Decisions and remarks were previously stored only in the browser's
+localStorage. The dashboard now has **Download decisions (JSON)** and
+**Load decisions (JSON)** buttons: the first saves every decision and
+remark to a small JSON file, the second loads such a file back —
+restoring the decisions into the table and into localStorage — so
+decisions survive a browser change and can be shared between officers.
+The dashboard was re-verified end to end after the change (the full
+12-check verification suite passes, plus a scripted export → wipe →
+import round-trip that restores a decision and remark exactly). The
+submitted findings set is unchanged; only the dashboard's decision
+handling differs from the submitted copy.
+
+## 10. Candidate observation file
+
+`candidate-findings.md` records the one post-submission observation —
+the 135+110 (drawings) vs 135+100 (Schedule B) minor-bridge chainage
+statement of section 4 — as a clearly labelled candidate. It is not
+part of the 99 submitted findings and has not been added to
+`findings.json`, the report, or the dashboard numbers.
+
+## 11. Test suite
+
+**202 tests pass** (180 before; new tests cover the formula evaluator,
+the RECAP recompute paths, the RECAP error-literal and stale-title
+sweeps, the TCS type-consistency rule, and the foreign-layout
+recognition).

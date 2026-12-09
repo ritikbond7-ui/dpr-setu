@@ -12,18 +12,28 @@ Three deterministic sweeps over every workbook in the package:
    classic double-counting risk).
 3. **Duplicate item serial numbers** within one abstract, and **gaps in the
    RECAP's sub-estimate numbering**.
+4. **Error-literal formulas in RECAP sheets** — a formula cell whose
+   formula *is* an error literal (``=#REF!``) is a reference destroyed by
+   an edit; the cached-value scan (sweep 1) sees only the downstream
+   error values, not the destroyed cell itself.
+5. **Stale sub-estimate declaration titles** — a title cell fed by a
+   formula from another sheet's title (abstract titles commonly pull the
+   measurement sheet's title) whose cached text declares a different
+   sub-estimate number than the source sheet now carries: the two sheets
+   were edited out of step.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import re
 from collections import Counter, defaultdict
 
 from ..common import fmt_money
 from ..model import CheckOutcome, Evidence, Finding
-from .estimate_data import (estimate_workbook, parse_estimate, parse_recap,
-                            scan_error_cells)
+from .estimate_data import (estimate_workbook, norm_sub, parse_estimate,
+                            parse_recap, scan_error_cells, _SUB_RE)
 
 if TYPE_CHECKING:  # annotation only; avoids a runtime import cycle
     from ..ingest import Corpus
@@ -225,4 +235,110 @@ def run(corpus: Corpus) -> CheckOutcome:
                             suggested_action="Confirm whether the missing sub-estimate number is intentional and document it.",
                             rule_reference="Mandatory document completeness (proposal Check 1).",
                         ))
+    # 4) Error-literal formulas in RECAP sheets --------------------------------
+    _ERROR_LITERALS = {"#REF!", "#N/A", "#VALUE!", "#DIV/0!", "#NAME?",
+                       "#NUM!", "#NULL!"}
+    for book, wbk in corpus.workbooks.items():
+        for sheet, frows in (wbk.formula_sheets or {}).items():
+            if not sheet.strip().lower().startswith("recap"):
+                continue
+            hits = []
+            for ri, row in enumerate(frows):
+                for ci, cell in enumerate(row):
+                    outcome.examined += 1
+                    if isinstance(cell, str) and cell.startswith("="):
+                        body = cell[1:].strip().lstrip("+").strip()
+                        if body in _ERROR_LITERALS or "#REF!" in cell:
+                            hits.append((ri + 1, ci + 1, cell))
+            if hits:
+                listing = "; ".join(f"R{r}C{c} (formula '{f}')" for r, c, f in hits[:6])
+                if len(hits) > 6:
+                    listing += f" (first 6 of {len(hits)} shown)"
+                outcome.findings.append(Finding(
+                    check=CHECK,
+                    title=f"Broken formula (error literal) in RECAP sheet '{sheet}'",
+                    description=(
+                        f"Sheet '{sheet}' of {book} contains {len(hits)} formula "
+                        f"cell(s) whose formula itself is an error literal: "
+                        f"{listing}. The reference the formula pointed to was "
+                        "destroyed by an edit, so the cell can never calculate; "
+                        "the cached-value error scan sees only the downstream "
+                        "cells this breakage poisons."
+                    ),
+                    severity="Minor",
+                    evidence=[Evidence(document=book, location=f"sheet '{sheet}'",
+                                       detail=listing,
+                                       values={"error_formula_cells": len(hits),
+                                               "cells": [f"R{r}C{c}" for r, c, _f in hits]})],
+                    suggested_action=("Restore the destroyed reference in the "
+                                      "RECAP formula and recalculate the workbook."),
+                    rule_reference="Workbook integrity scan.",
+                ))
+
+    # 5) Stale sub-estimate declaration titles ---------------------------------
+    _SINGLE_REF_RE = re.compile(
+        r"^=\+?(?:'([^']+)'|([A-Za-z0-9_ .]+))!\$?([A-Z]{1,3})\$?(\d+)$")
+
+    def _col_idx(letters: str) -> int:
+        n = 0
+        for ch in letters:
+            n = n * 26 + (ord(ch) - 64)
+        return n - 1
+
+    if wb is not None:
+        for sheet, rows in wb.sheets.items():
+            frows = (wb.formula_sheets or {}).get(sheet) or []
+            for ri, row in enumerate(rows[:8]):
+                if ri >= len(frows):
+                    break
+                for ci, cell in enumerate(row):
+                    if not (isinstance(cell, str) and _SUB_RE.search(cell)):
+                        continue
+                    f = frows[ri][ci] if ci < len(frows[ri]) else None
+                    m = _SINGLE_REF_RE.match(f.strip()) if isinstance(f, str) else None
+                    if not m:
+                        continue
+                    src_sheet = m.group(1) or m.group(2)
+                    src_rows = wb.sheets.get(src_sheet) or []
+                    srow, scol = int(m.group(4)) - 1, _col_idx(m.group(3))
+                    src_text = src_rows[srow][scol] if 0 <= srow < len(src_rows) \
+                        and 0 <= scol < len(src_rows[srow]) else None
+                    if not isinstance(src_text, str):
+                        continue
+                    sm = _SUB_RE.search(src_text)
+                    if not sm:
+                        continue
+                    here_no = norm_sub(_SUB_RE.search(cell).group(1))
+                    src_no = norm_sub(sm.group(1))
+                    outcome.examined += 1
+                    if here_no == src_no:
+                        continue
+                    outcome.findings.append(Finding(
+                        check=CHECK,
+                        title=(f"Sub-estimate declaration is stale — '{sheet}' "
+                               f"title disagrees with '{src_sheet}'"),
+                        description=(
+                            f"The title of sheet '{sheet}' reads '{cell.strip()}' "
+                            f"(Sub Estimate No. {here_no}), but the title cell is a "
+                            f"formula pulling the title from '{src_sheet}' "
+                            f"({m.group(3)}{m.group(4)}), which now reads "
+                            f"'{src_text.strip()}' (Sub Estimate No. {src_no}). "
+                            "The source sheet was renumbered without the workbook "
+                            "being recalculated, so the two sheets declare "
+                            "different sub-estimate numbers for the same work."
+                        ),
+                        severity="Minor",
+                        evidence=[Evidence(
+                            document=wb_name, location=f"sheet '{sheet}', row {ri + 1}",
+                            detail=cell.strip(),
+                            values={"declared_here": here_no,
+                                    "declared_at_source": src_no,
+                                    "source": f"{src_sheet}!{m.group(3)}{m.group(4)}",
+                                    "source_title": src_text.strip()})],
+                        suggested_action=(
+                            "Recalculate the workbook so the pulled title matches "
+                            "its source sheet, or correct the renumbering so both "
+                            "sheets declare the same sub-estimate number."),
+                        rule_reference="Duplicate / double-count detection (proposal Check 12).",
+                    ))
     return outcome
