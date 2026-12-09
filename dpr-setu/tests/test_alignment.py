@@ -68,3 +68,14 @@ def test_low_k_value_grouped_as_advisory():
     outcome = alignment.run(_corpus([], profile_rows=profile))
     hits = [f for f in outcome.findings if "K below" in f.title]
     assert len(hits) == 1 and hits[0].severity == "Advisory"
+
+
+def test_k_falls_back_to_numeric_column_when_text_form_broken():
+    # Profile Check carries a text K column (index 5) and a numeric K
+    # column (index 8). If the text form holds a broken formula result,
+    # the numeric column is used instead of skipping the row.
+    profile = [[1, None, None, None, None, "#NAME?", None, None, 50.0,
+                "Crest", None, 100]]
+    outcome = alignment.run(_corpus([], profile_rows=profile))
+    hits = [f for f in outcome.findings if "K below" in f.title]
+    assert len(hits) == 1 and hits[0].severity == "Advisory"

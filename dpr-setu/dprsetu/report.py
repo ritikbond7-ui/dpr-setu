@@ -43,7 +43,8 @@ def validate_findings(findings: List[Finding]) -> None:
 
 
 def write_reports(out_dir: str, corpus, outcomes: List[CheckOutcome],
-                  run_seconds: float, values_extracted: int) -> dict:
+                  run_seconds: float, values_extracted: int,
+                  extra_summary: dict = None) -> dict:
     os.makedirs(out_dir, exist_ok=True)
     findings = _all_findings(outcomes)
     validate_findings(findings)
@@ -69,6 +70,7 @@ def write_reports(out_dir: str, corpus, outcomes: List[CheckOutcome],
             "findings_total": len(findings),
             "findings_by_severity": {s: counts.get(s, 0) for s in SEVERITIES},
             "run_seconds": round(run_seconds, 1),
+            **(extra_summary or {}),
         },
         "checks": [o.to_dict() for o in outcomes],
         "findings": [f.to_dict() for f in findings],
@@ -197,6 +199,10 @@ Total findings: {len(findings)} · Run time: {run_seconds:.1f} s ·
     log.append(f"Items examined across all checks: {values_extracted}")
     log.append(f"Findings: {len(findings)} "
                f"({', '.join(f'{s}={counts.get(s, 0)}' for s in SEVERITIES)})")
+    if extra_summary and extra_summary.get("findings_withheld"):
+        log.append(f"Curation: {extra_summary['findings_withheld']} verified "
+                   "non-error finding(s) withheld (re-run with --raw to "
+                   "include them).")
     log.append("")
     for o in outcomes:
         log.append(f"[{o.check}] exercised={o.exercised} examined={o.examined} "

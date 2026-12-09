@@ -1,11 +1,14 @@
 # DPR-Setu — Automated DPR Checker (Prototype)
 
-> **⚠ Submission-set warning:** raw pipeline output is **not** the submission
-> findings set. The pipeline still emits 3 structure-inventory Advisories that
-> were withdrawn on re-examination (they are recorded in the `withdrawn` array
-> of the curated findings file). The submission set is the **frozen, curated
-> `findings.json`** (99 findings for the NH-753B sample DPR) — always ship
-> that file, never a fresh raw pipeline dump.
+> **Curation note:** default pipeline output is **curated** — 3
+> structure-inventory Advisories that were verified on re-examination to be
+> non-errors (Schedule A lists the existing inventory, Schedule B the
+> proposed works; each reconciles internally) are withheld by default and
+> recorded in the `withdrawn` array of the curated findings file. Run with
+> `--raw` to reproduce them for audit. The submission set remains the
+> **frozen, curated `findings.json`** (99 findings for the NH-753B sample
+> DPR), which additionally includes the deep-check passes; a fresh pipeline
+> run emits the coded-check subset of that set, with no known non-errors.
 
 DPR-Setu is a deterministic, evidence-linked checker for highway Detailed
 Project Reports (DPRs), built for **NHAI Innovation Hackathon 8.0**

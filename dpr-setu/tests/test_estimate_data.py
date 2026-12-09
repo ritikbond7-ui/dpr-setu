@@ -23,6 +23,43 @@ def test_parse_abstract_reads_items_and_total():
     assert sheet.items_sum == 14000
 
 
+def test_parse_abstract_total_label_in_rate_column():
+    """Abs-Junction layout: the 'Total' / 'Say' labels sit in the Rate
+    column (index 5), not in the first columns. The parser must still find
+    the stated total — otherwise every RECAP-vs-abstract comparison for
+    that sub-estimate silently never runs."""
+    rows = [
+        [None, "Sub Estimate No. 14 : Junction Development"],
+        ["Sr. No.", "Quantity", "Unit.", "Reference", "Description of Items",
+         "Rate", "Per", "Amount"],
+        [1, 100, "Cum", "2.5", "Dismantling of flexible pavements", 50, "Cum", 5000],
+        [2, 200, "Cum", "3.18", "Construction of sub-grade", 25, "Cum", 5000],
+        [None, None, None, None, None, "Total", 10000, None],
+        [None, None, None, None, None, "Say", 10000, None],
+    ]
+    sheet = parse_abstract("Abs-Junction", rows)
+    assert sheet is not None
+    assert sheet.sub_no == "14"
+    assert sheet.stated_total == 10000
+    assert sheet.say_total == 10000
+    assert sheet.items_sum == 10000
+
+
+def test_parse_abstract_long_description_is_not_a_total_row():
+    """An item description containing the words 'total mix' must not be
+    mistaken for a total row (labels are short cells only)."""
+    rows = [
+        [None, "Sub Estimate No. 2 : Road Work"],
+        ["Sr. No.", "Description of Items", "Quantity", "Rate", "Amount"],
+        [1, "Bituminous binder @ 4.0 per cent by weight of total mix", 100, 50, 5000],
+        ["Total Rs.", None, None, None, 5000],
+    ]
+    sheet = parse_abstract("Abs-Road", rows)
+    assert sheet is not None
+    assert len(sheet.items) == 1
+    assert sheet.stated_total == 5000
+
+
 def test_parse_abstract_rejects_non_abstract_sheet():
     assert parse_abstract("Notes", [["random"], ["text"]]) is None
 

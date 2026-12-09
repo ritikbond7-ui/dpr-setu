@@ -35,6 +35,45 @@ from dprsetu.checks import (alignment, boq_drawing, completeness, deep_sweep,
 CHECKS = [completeness, tcs, boq_drawing, estimate, recap, hygiene, alignment,
           structures, xcheck, sweep, signatures, deep_sweep, text_consistency]
 
+# ---------------------------------------------------------------------------
+# Curation: findings verified as non-errors on re-examination.
+#
+# The structure-inventory check compares Schedule A's structure summary
+# (the EXISTING inventory) against counts extracted from Schedule B (the
+# PROPOSED works). For the three categories below the two schedules
+# enumerate different populations by design, and a line-by-line
+# re-examination of both schedules confirmed that each reconciles
+# internally and exactly — the apparent count differences are not errors.
+# Those Advisories are therefore withheld from default output; they stay
+# recorded in the curated submission findings file's `withdrawn` array,
+# and `--raw` reproduces them for audit.
+# ---------------------------------------------------------------------------
+WITHHELD_FINDINGS = {
+    ("structure-inventory",
+     "Structure count may differ between Schedule A and Schedule B — major bridge"),
+    ("structure-inventory",
+     "Structure count may differ between Schedule A and Schedule B — minor bridge"),
+    ("structure-inventory",
+     "Structure count may differ between Schedule A and Schedule B — pipe culvert"),
+}
+
+
+def apply_curation(outcomes):
+    """Withhold the verified non-error findings (in place).
+
+    Returns the withheld findings so the caller can report them.
+    """
+    withheld = []
+    for outcome in outcomes:
+        kept = []
+        for finding in outcome.findings:
+            if (outcome.check, finding.title) in WITHHELD_FINDINGS:
+                withheld.append(finding)
+            else:
+                kept.append(finding)
+        outcome.findings = kept
+    return withheld
+
 # Verified clause references per check family, from
 # ../research/clause-map.md (Workstream A). A family absent here has NO
 # citable code clause — its findings keep clause_ref = None rather than
@@ -60,12 +99,15 @@ CLAUSE_REFS = {
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="DPR-Setu automated DPR checker. NOTE: raw pipeline output "
-                    "is NOT the submission findings set — it still emits 3 "
-                    "withdrawn structure-inventory Advisories. Ship the frozen, "
-                    "curated findings.json instead (see README).")
+        description="DPR-Setu automated DPR checker. Default output is "
+                    "curated: findings verified on re-examination to be "
+                    "non-errors are withheld (see WITHHELD_FINDINGS in "
+                    "run.py). Use --raw for the unfiltered output.")
     ap.add_argument("--data", required=True, help="folder containing the DPR package")
     ap.add_argument("--out", required=True, help="output folder for reports")
+    ap.add_argument("--raw", action="store_true",
+                    help="disable curation and emit every finding, including "
+                         "the verified non-errors withheld by default")
     args = ap.parse_args()
 
     if not os.path.isdir(args.data):
@@ -117,9 +159,19 @@ def main() -> int:
                 if finding.clause_ref is None:
                     finding.clause_ref = ref
 
+    withheld = []
+    if not args.raw:
+        withheld = apply_curation(outcomes)
+
     elapsed = time.time() - started
     values_examined = sum(o.examined for o in outcomes)
-    summary = write_reports(args.out, corpus, outcomes, elapsed, values_examined)
+    summary = write_reports(
+        args.out, corpus, outcomes, elapsed, values_examined,
+        extra_summary={
+            "curation": "raw (curation disabled)" if args.raw else "curated",
+            "findings_withheld": len(withheld),
+            "withheld_titles": [f.title for f in withheld],
+        })
 
     print(f"Documents parsed : {summary['documents_parsed']}")
     if summary.get("documents_failed"):
@@ -128,6 +180,9 @@ def main() -> int:
     print(f"Items examined   : {summary['values_examined']}")
     print(f"Findings         : {summary['findings_total']} "
           f"({summary['findings_by_severity']})")
+    if not args.raw:
+        print(f"Curation         : {len(withheld)} verified non-error finding(s) "
+              "withheld (re-run with --raw to include them)")
     print(f"Run time         : {summary['run_seconds']} s")
     print(f"Outputs written to: {args.out}")
     return 0

@@ -11,6 +11,11 @@ rules are calibrated carefully against the real file:
   stops at the first Total row: it collects every item row, and takes the
   stated total as the Total-row value *closest to the sum of the items* —
   the only candidate that can actually be the sheet's total.
+* Total / Say labels are recognised wherever they sit in the row
+  (``_row_label``): Abs-Junction prints a bare "Total" in its Rate column
+  and Abs-Furniture prints "Total Rs." there too, so scanning only the
+  first two columns silently left those sheets with no stated total and
+  disabled every comparison that needs one.
 * Cells hold cached values from the consultant's Excel. A formula whose
   cached value is missing reads as None; the item is then marked
   ``amount_is_formula`` so checks count it as *unverifiable*, never as an
@@ -124,6 +129,24 @@ def declared_sub_numbers(corpus: Corpus) -> Dict[str, List[str]]:
     return declared
 
 
+def _row_label(row) -> Optional[str]:
+    """The row's label cell, normalised, or None.
+
+    Abstract sheets do not all put their "Total" / "Say" labels in the
+    first columns: in this DPR family Abs-Junction and Abs-Furniture print
+    the label in the Rate column with the value beside it. A cell counts
+    as a label only when it is short (<= 24 chars) — item descriptions are
+    long sentences and can contain words like "total" without being a
+    total row.
+    """
+    for c in row:
+        if isinstance(c, str):
+            t = re.sub(r"\s+", " ", c.strip().lower())
+            if t and len(t) <= 24:
+                return t
+    return None
+
+
 def _header_row(rows) -> Optional[int]:
     for i, row in enumerate(rows):
         joined = " ".join(str(c).lower() if isinstance(c, str) else "" for c in row)
@@ -175,15 +198,15 @@ def parse_abstract(name: str, rows, formula_rows=None) -> Optional[AbstractSheet
         numeric_cells = [(idx + 1, to_number(c)) for idx, c in enumerate(row)]
         if sum(1 for pos, v in numeric_cells if v is not None and v == pos) >= 4:
             continue
-        first = str(row[0]).strip().lower() if row and isinstance(row[0], str) else ""
-        joined_first = " ".join(str(c) for c in row[:2] if isinstance(c, str)).lower()
-        if "total rs" in joined_first or "total amount" in joined_first:
+        label = _row_label(row)
+        if label is not None and (label == "total" or label.startswith("total rs")
+                                  or label.startswith("total amount")):
             for c in row:
                 v = to_number(c)
                 if v is not None and v > 0:
                     total_candidates.append((r + 1, v))
             continue
-        if first.startswith("say"):
+        if label is not None and label.startswith("say") and "per km" not in label:
             nums = [n for n in (to_number(c) for c in row) if n]
             if nums:
                 sheet.say_total = max(nums)

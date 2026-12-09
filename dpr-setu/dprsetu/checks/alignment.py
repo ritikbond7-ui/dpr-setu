@@ -147,6 +147,13 @@ def _check_k_values(corpus, outcome: CheckOutcome):
                 continue
             pvi = to_number(row[0])
             k = to_number(row[5])
+            if k is None and len(row) > 8:
+                # The Profile Check sheet carries two K columns: a text
+                # form (column F) and a numeric form (column I). When the
+                # text form is unusable (e.g. a broken formula result),
+                # fall back to the numeric column rather than skipping
+                # the row entirely.
+                k = to_number(row[8])
             curve_type = str(row[9]).strip().lower() if len(row) > 9 and isinstance(row[9], str) else ""
             speed = to_number(row[11]) if len(row) > 11 else None
             if pvi is None or k is None or speed is None or curve_type not in ("crest", "sag"):
